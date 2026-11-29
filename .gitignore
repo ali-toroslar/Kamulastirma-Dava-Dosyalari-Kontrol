@@ -1,0 +1,11 @@
+__pycache__/
+.venv/
+.derleme-venv/
+build/
+dist/
+Cikti/
+ornek/
+ornek_cikti/
+paketler/
+*.zip
+tesseract-setup.exe

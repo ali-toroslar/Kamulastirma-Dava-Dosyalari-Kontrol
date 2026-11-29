@@ -1,0 +1,19 @@
+name: Windows exe
+on: [workflow_dispatch, push]
+jobs:
+  derle:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: python ornek_veri_uret.py
+      - run: powershell -ExecutionPolicy Bypass -File derleme\exe_olustur.ps1
+      - name: Duman testi (exe ornek verilerle calisiyor mu)
+        shell: pwsh
+        run: |
+          Expand-Archive ENH_Kontrol_Windows.zip test -Force
+          $p = Start-Process test\ENH_Kontrol.exe -ArgumentList "kontrol","--liste","test\ornek\Ana_Liste_Ornek.xlsx","--raporlar","test\ornek\Raporlar","--cikti","test\Cikti" -Wait -PassThru
+          if (-not (Get-ChildItem test\Cikti\Kontrol_Raporu_*.xlsx)) { throw "Kontrol raporu olusmadi" }
+      - uses: actions/upload-artifact@v4
+        with: { name: ENH_Kontrol_Windows, path: ENH_Kontrol_Windows.zip }

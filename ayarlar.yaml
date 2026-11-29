@@ -1,0 +1,73 @@
+# ENH Bilirkişi Raporu Kontrol Programı - Ayarlar
+# Bu dosyayı Not Defteri ile düzenleyebilirsiniz. Kod değiştirmeye gerek yoktur.
+
+# Ana parsel listesindeki sütun başlıkları (sol: programın iç adı, sağ: sizin Excel başlığınız)
+sutunlar:
+  hat: "Hat Adı"
+  il: "İl"
+  ilce: "İlçe"
+  mahalle: "Mahalle/Köy"
+  ada: "Ada"
+  parsel: "Parsel"
+  tapu_alani: "Tapu Alanı (m²)"
+  nitelik: "Niteliği"
+  talep_mulkiyet: "Talep Mülkiyet Alanı (m²)"
+  talep_irtifak: "Talep İrtifak Alanı (m²)"
+  acele_mahkeme: "Acele Mahkeme"
+  acele_esas: "Acele Esas No"
+  acele_banka: "Acele Banka"
+  acele_hesap: "Acele Hesap/IBAN"
+  acele_yatirilan: "Acele Yatırılan Toplam Bedel (TL)"
+  md10_mahkeme: "Md10 Mahkeme"
+  md10_esas: "Md10 Esas No"
+  md10_banka: "Md10 Banka"
+  md10_hesap: "Md10 Hesap/IBAN"
+  durum: "Durum"
+
+# Kontrol toleransları
+toleranslar:
+  tapu_alani_m2: 0.01          # K3
+  alan_uyari_m2: 0.5           # K4/K5: bu farka kadar UYARI, üstü UYGUN DEĞİL
+  raporlar_arasi_alan_m2: 0.01 # K6
+  bedel_tl: 1.0                # K7/K8/K9 yuvarlama toleransı
+  makul_sapma_orani: 0.30      # K10: mahalle ortancasından sapma
+
+# OCR
+ocr:
+  tesseract_yolu: "tesseract/tesseract.exe"   # Windows'ta program klasörüne göre; boşsa sistemdeki kullanılır
+  dil: "tur"
+  dpi: 300
+  min_metin_karakter: 200      # PDF'in metin katmanı bundan kısaysa sayfa OCR ile okunur
+
+# Rapordan değer okuma desenleri (düzenli ifade). Her alan için ilk eşleşen kullanılır.
+# {SAYI} yazan yer Türkçe sayı biçimini (12.450,50) yakalar.
+desenler:
+  mahkeme:
+    - "(?:T\\.?C\\.?\\s*)?([A-ZÇĞİÖŞÜ][A-ZÇĞİÖŞÜa-zçğıöşü]+\\s+\\d+\\.\\s*ASL[İI]YE\\s+HUKUK\\s+MAHKEMES[İI])"
+    - "([A-ZÇĞİÖŞÜ][A-ZÇĞİÖŞÜa-zçğıöşü]+\\s+ASL[İI]YE\\s+HUKUK\\s+MAHKEMES[İI])"
+  esas_no:
+    - "(?:Dosya|Esas)\\s*(?:No|Numarası)?\\s*[:.]?\\s*(\\d{4}\\s*/\\s*\\d+)"
+    - "(\\d{4}\\s*/\\s*\\d+)\\s*(?:E\\.|Esas)"
+  il: ["([A-ZÇĞİÖŞÜ][a-zçğıöşü]+)\\s+[İi]li"]
+  ilce: ["([A-ZÇĞİÖŞÜ][a-zçğıöşü]+)\\s+[İi]lçesi"]
+  mahalle: ["([A-ZÇĞİÖŞÜ][a-zçğıöşü]+)\\s+(?:Mahallesi|Köyü)"]
+  ada: ["(\\d+)\\s*ada", "Ada\\s*(?:No)?\\s*[:.]?\\s*(\\d+)"]
+  parsel: ["ada\\s*,?\\s*(\\d+)\\s*parsel", "Parsel\\s*(?:No)?\\s*[:.]?\\s*(\\d+)"]
+  tapu_alani: ["(?:tapu\\s+(?:kaydındaki\\s+)?(?:yüzölçümü|alanı)|yüzölçümü)\\s*[:]?\\s*{SAYI}"]
+  mulkiyet_alani: ["mülkiyet(?:\\s+kamulaştırma)?\\s+alanı\\s*[:]?\\s*{SAYI}", "mülkiyeti\\s+kamulaştırılacak\\s+alan\\s*[:]?\\s*{SAYI}"]
+  irtifak_alani: ["irtifak(?:\\s+hakkı)?(?:\\s+kamulaştırma)?\\s+alanı\\s*[:]?\\s*{SAYI}"]
+  birim_deger: ["(?:m²|m2|metrekare)\\s+birim\\s+değer[i]?\\s*[:]?\\s*{SAYI}", "birim\\s+(?:değer|fiyat)[ıi]?\\s*[:]?\\s*{SAYI}\\s*TL"]
+  irtifak_orani: ["(?:irtifak|değer\\s+düşüklüğü)\\s+oranı\\s*[:]?\\s*%?\\s*{SAYI}", "%\\s*{SAYI}\\s+(?:oranında\\s+)?(?:irtifak|değer\\s+düşüklüğü)"]
+  mulkiyet_bedeli: ["mülkiyet\\s+bedeli\\s*[:]?[^=]{0,90}=\\s*{SAYI}", "mülkiyet\\s+bedeli\\s*[:]?\\s*{SAYI}\\s*TL"]
+  irtifak_bedeli: ["irtifak(?:\\s+hakkı)?\\s+bedeli\\s*[:]?[^=]{0,90}=\\s*{SAYI}", "irtifak(?:\\s+hakkı)?\\s+bedeli\\s*[:]?\\s*{SAYI}\\s*TL"]
+  muhdesat_bedeli: ["(?:muhdesat|ağaç|yapı)\\s+bedeli\\s*[:]?\\s*{SAYI}"]
+  toplam_bedel: ["toplam\\s+(?:kamulaştırma\\s+)?bedel[i]?\\s*[:]?\\s*{SAYI}"]
+  mahsup_tutari: ["(?:mahsup\\s+edilecek|acele\\s+kamulaştırma\\s+(?:dosyasında|davasında)\\s+(?:depo\\s+edilen|yatırılan))\\s+(?:bedel|tutar)\\s*[:]?\\s*{SAYI}"]
+  fark_bedel: ["(?:fark|bakiye|ödenecek\\s+fark)\\s+bedel[i]?\\s*[:]?\\s*{SAYI}"]
+
+# Rapor ve dava türünü anlamak için anahtar kelimeler (küçük harf)
+anahtarlar:
+  fen_raporu: ["fen bilirkişi", "harita mühendisi", "fen raporu"]
+  bedel_raporu: ["bedel tespit", "değer tespit", "kıymet takdir", "bedel raporu", "ziraat mühendisi"]
+  acele_dava: ["27. madde", "27.madde", "acele kamulaştırma", "acele el koyma", "acele el atma"]
+  md10_dava: ["10. madde", "10.madde", "bedel tespiti ve tescil", "bedel tespit ve tescil"]
