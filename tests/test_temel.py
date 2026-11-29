@@ -45,3 +45,16 @@ def test_bedel_raporu_ayristir():
     assert r.get("birim_deger") == 340 and r.get("irtifak_orani") == 40
     assert r.get("mulkiyet_bedeli") == 21760 and r.get("irtifak_bedeli") == 163200
     assert r.get("toplam_bedel") == 184960 and r.get("mahsup_tutari") == 150000 and r.get("fark_bedel") == 34960
+
+
+def test_mahkeme_kod():
+    from enh.ayristirici import mahkeme_kod
+    assert mahkeme_kod("10.ASHM") == mahkeme_kod("T.C. EREĞLİ 10. ASLİYE HUKUK MAHKEMESİ") == "10-ashm"
+    assert mahkeme_kod("12. ASHM") != mahkeme_kod("10.ASHM")
+
+
+def test_yazi():
+    from enh.klasor import odeme_yazisi_ayristir
+    y = odeme_yazisi_ayristir("Tespit edilen 104.907,55 TL bedelin mahkememiz adına Vakıflar Bankası Ereğli Şubesi "
+                              "nezdindeki TR12 0001 5001 5800 7300 0000 01 IBAN numaralı hesaba yatırılması", ayar_yukle())
+    assert y == {"iban": "TR120001500158007300000001", "banka": "Vakıflar Bankası Ereğli Şubesi", "tutar": 104907.55}

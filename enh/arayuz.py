@@ -1,6 +1,10 @@
-"""Basit masaüstü arayüzü (Tkinter, Python ile birlikte gelir; ek kurulum gerekmez)."""
+"""Basit masaüstü arayüzü (Tkinter, .exe içinde gelir; ek kurulum gerekmez).
+
+Program bir kez kurulur; her hat için yalnızca hat klasörü ve tablo seçilir. Son seçimler hatırlanır.
+"""
 from __future__ import annotations
 
+import json
 import os
 import queue
 import threading
@@ -8,42 +12,53 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
-from .islem import KOK, ayar_yukle, kontrol_calistir, odeme_emri_calistir
+from .islem import KOK, ayar_yukle, calisma_klasoru, isle_calistir, kontrol_calistir, son_kontrol_raporu
+
+HAFIZA = Path(os.environ.get("APPDATA") or KOK) / "ENH_Kontrol" / "son_secimler.json"
+
+
+def _ac(yol):
+    if yol and hasattr(os, "startfile"):
+        os.startfile(str(yol))
 
 
 def calistir():
     ayar = ayar_yukle()
     kok = tk.Tk()
     kok.title("ENH Bilirkişi Raporu Kontrol")
-    kok.geometry("820x560")
+    kok.geometry("880x600")
 
-    degisken = {ad: tk.StringVar() for ad in ("liste", "raporlar", "cikti", "kontrol")}
-    degisken["cikti"].set(str(KOK / "Cikti"))
+    hafiza = json.loads(HAFIZA.read_text(encoding="utf-8")) if HAFIZA.exists() else {}
+    hat = tk.StringVar(value=hafiza.get("hat", ""))
+    tablo = tk.StringVar(value=hafiza.get("tablo", ""))
+    dogrulama = tk.BooleanVar(value=False)
     kuyruk: queue.Queue = queue.Queue()
 
-    def sec(ad, klasor=False, kaydet=False):
-        if klasor:
-            yol = filedialog.askdirectory()
-        else:
-            yol = filedialog.askopenfilename(filetypes=[("Excel", "*.xlsx")])
-        if yol:
-            degisken[ad].set(yol)
+    def hat_sec():
+        y = filedialog.askdirectory(title="Hat klasörünü seçin (içinde ID klasörleri olan)")
+        if y:
+            hat.set(y)
+            xs = sorted(Path(y).glob("*.xlsx"))
+            if xs and not tablo.get():
+                tablo.set(str(xs[0]))
 
-    def satir(ust, etiket, ad, klasor=False):
-        f = ttk.Frame(ust)
-        f.pack(fill="x", pady=3)
-        ttk.Label(f, text=etiket, width=26).pack(side="left")
-        ttk.Entry(f, textvariable=degisken[ad]).pack(side="left", fill="x", expand=True, padx=4)
-        ttk.Button(f, text="Seç…", command=lambda: sec(ad, klasor)).pack(side="left")
+    def tablo_sec():
+        y = filedialog.askopenfilename(title="Kamulaştırma tablosu", filetypes=[("Excel", "*.xlsx")])
+        if y:
+            tablo.set(y)
 
     ust = ttk.Frame(kok, padding=10)
     ust.pack(fill="x")
-    satir(ust, "Ana parsel listesi (Excel)", "liste")
-    satir(ust, "Rapor klasörü (PDF/TIFF/JPG)", "raporlar", klasor=True)
-    satir(ust, "Çıktı klasörü", "cikti", klasor=True)
-    satir(ust, "Kontrol raporu (2. adım için)", "kontrol")
+    for etiket, deg, komut in (("Hat klasörü", hat, hat_sec), ("Kamulaştırma tablosu (Excel)", tablo, tablo_sec)):
+        f = ttk.Frame(ust)
+        f.pack(fill="x", pady=3)
+        ttk.Label(f, text=etiket, width=28).pack(side="left")
+        ttk.Entry(f, textvariable=deg).pack(side="left", fill="x", expand=True, padx=4)
+        ttk.Button(f, text="Seç…", command=komut).pack(side="left")
+    ttk.Checkbutton(ust, text="Daha önce tamamlanmış dosyaları da tabloyla karşılaştır (doğrulama, tabloya yazmaz)",
+                    variable=dogrulama).pack(anchor="w", pady=4)
 
-    log = tk.Text(kok, height=20, wrap="word")
+    log = tk.Text(kok, height=22, wrap="word")
     log.pack(fill="both", expand=True, padx=10, pady=6)
 
     def bildir(m):
@@ -52,66 +67,67 @@ def calistir():
     def dongu():
         while not kuyruk.empty():
             m = kuyruk.get()
-            if isinstance(m, tuple) and m[0] == "bitti":
+            if isinstance(m, tuple):
                 for b in butonlar:
                     b.state(["!disabled"])
-                if m[1]:
-                    degisken["kontrol"].set(str(m[1]))
-                if m[2]:
-                    os.startfile(m[2]) if hasattr(os, "startfile") else None
+                _ac(m[1])
                 continue
             log.insert("end", str(m) + "\n")
             log.see("end")
         kok.after(150, dongu)
+
+    def hazir() -> bool:
+        if not hat.get() or not tablo.get():
+            messagebox.showwarning("Eksik", "Hat klasörünü ve tabloyu seçin.")
+            return False
+        HAFIZA.parent.mkdir(parents=True, exist_ok=True)
+        HAFIZA.write_text(json.dumps({"hat": hat.get(), "tablo": tablo.get()}, ensure_ascii=False), encoding="utf-8")
+        return True
 
     def arka_planda(is_):
         for b in butonlar:
             b.state(["disabled"])
 
         def calis():
-            sonuc_kontrol, ac = None, None
+            ac = None
             try:
-                sonuc_kontrol, ac = is_()
+                ac = is_()
             except Exception as e:
                 bildir(f"HATA: {e}")
-            kuyruk.put(("bitti", sonuc_kontrol, ac))
+            kuyruk.put(("bitti", ac))
 
         threading.Thread(target=calis, daemon=True).start()
 
     def adim1():
-        if not degisken["liste"].get() or not degisken["raporlar"].get():
-            messagebox.showwarning("Eksik", "Ana listeyi ve rapor klasörünü seçin.")
-            return
-        cikti = Path(degisken["cikti"].get())
-        cikti.mkdir(parents=True, exist_ok=True)
-
-        def is_():
-            yol = kontrol_calistir(Path(degisken["liste"].get()), Path(degisken["raporlar"].get()), cikti, ayar, bildir)
-            bildir("Kontrol raporunu açıp 'Onay' sütununu gözden geçirin, kaydedin, sonra 2. adımı çalıştırın.")
-            return yol, yol
-        arka_planda(is_)
+        if hazir():
+            def is_():
+                y = kontrol_calistir(Path(hat.get()), Path(tablo.get()), ayar, bildir, dogrulama.get())
+                bildir("Kontrol raporunu inceleyin, 'Onay' sütununu düzenleyip kaydedin, sonra 2. adımı çalıştırın.")
+                return y
+            arka_planda(is_)
 
     def adim2():
-        if not degisken["kontrol"].get() or not degisken["liste"].get():
-            messagebox.showwarning("Eksik", "Ana listeyi ve kontrol raporunu seçin.")
+        if not hazir():
             return
-        cikti = Path(degisken["cikti"].get())
-
-        def is_():
-            odeme, _ = odeme_emri_calistir(Path(degisken["kontrol"].get()), Path(degisken["liste"].get()), cikti, ayar, bildir)
-            return None, odeme
-        arka_planda(is_)
+        try:
+            rapor = son_kontrol_raporu(Path(hat.get()), ayar)
+        except FileNotFoundError as e:
+            messagebox.showwarning("Eksik", str(e))
+            return
+        if not messagebox.askyesno("Onay", f"{rapor.name} içindeki 'E' ile onaylı dosyalar tabloya yazılacak ve "
+                                           "ödeme emri hazırlanacak. Tablonun yedeği alınır. Devam edilsin mi?\n\n"
+                                           "(Tablo Excel'de açıksa önce kapatın.)"):
+            return
+        arka_planda(lambda: isle_calistir(Path(hat.get()), Path(tablo.get()), rapor, ayar, bildir))
 
     alt = ttk.Frame(kok, padding=(10, 0, 10, 10))
     alt.pack(fill="x")
-    butonlar = [
-        ttk.Button(alt, text="1. Raporları Oku ve Kontrol Et", command=adim1),
-        ttk.Button(alt, text="2. Ödeme Emri Oluştur", command=adim2),
-    ]
+    butonlar = [ttk.Button(alt, text="1. Yeni Raporları Kontrol Et", command=adim1),
+                ttk.Button(alt, text="2. Onaylananları Tabloya İşle + Ödeme Emri", command=adim2)]
     for b in butonlar:
         b.pack(side="left", padx=4)
-    ttk.Button(alt, text="Çıktı Klasörünü Aç",
-               command=lambda: os.startfile(degisken["cikti"].get()) if hasattr(os, "startfile") else None).pack(side="right")
+    ttk.Button(alt, text="Kayıt Klasörünü Aç",
+               command=lambda: _ac(calisma_klasoru(Path(hat.get()), ayar)) if hat.get() else None).pack(side="right")
 
     dongu()
     kok.mainloop()

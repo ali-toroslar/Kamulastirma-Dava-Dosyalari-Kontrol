@@ -5,9 +5,8 @@ import statistics
 from collections import defaultdict
 from dataclasses import dataclass, field
 
-import pandas as pd
 
-from .ayristirici import RaporBilgisi, esas_sade, mahkeme_sade, sayi_coz, tr_kucuk
+from .ayristirici import RaporBilgisi, esas_sade, mahkeme_kod, sayi_coz, tr_kucuk
 
 UYGUN, UYARI, UYGUN_DEGIL, EKSIK = "UYGUN", "UYARI", "UYGUN DEĞİL", "EKSİK"
 SIRA = {UYGUN: 0, UYARI: 1, EKSIK: 2, UYGUN_DEGIL: 3}
@@ -33,7 +32,11 @@ class DosyaSonucu:
     mahalle: str
     fen: RaporBilgisi | None = None
     bedel: RaporBilgisi | None = None
-    satir_no: int | None = None  # ana listedeki satır (0 tabanlı)
+    satir_no: int | None = None  # tablodaki Excel satır numarası
+    id_no: str = ""
+    klasor: str = ""
+    belgeler: dict = field(default_factory=dict)
+    atlama: str = ""  # doluysa işlenmedi, nedeni
     kontroller: list[Kontrol] = field(default_factory=list)
     hesap: dict = field(default_factory=dict)
 
@@ -42,22 +45,6 @@ class DosyaSonucu:
         if not self.kontroller:
             return EKSIK
         return max((k.sonuc for k in self.kontroller), key=lambda s: SIRA[s])
-
-
-def liste_oku(yol, ayar: dict) -> pd.DataFrame:
-    """Ana listeyi okur, sütunları iç adlara çevirir. Eksik sütunlar boş eklenir."""
-    df = pd.read_excel(yol, dtype=object)
-    df.columns = [str(c).strip() for c in df.columns]
-    harita = {v: k for k, v in (ayar.get("sutunlar") or {}).items()}
-    eksik = [v for k, v in ayar["sutunlar"].items() if v not in df.columns and k != "durum"]
-    df = df.rename(columns=harita)
-    for k in ayar["sutunlar"]:
-        if k not in df.columns:
-            df[k] = None
-    df.attrs["eksik_sutunlar"] = eksik
-    for k in ("ada", "parsel"):
-        df[k] = df[k].map(lambda v: "" if pd.isna(v) else str(int(float(v))) if str(v).replace(".", "").isdigit() else str(v).strip())
-    return df
 
 
 def _alan_kontrol(kod, ad, talep, bulunan, uyari_esik, kesin_esik=None) -> Kontrol:
@@ -80,87 +67,32 @@ def _bedel_kontrol(kod, ad, hesaplanan, rapordaki, tol) -> Kontrol:
     return Kontrol(kod, ad, UYGUN_DEGIL, round(hesaplanan, 2), rapordaki, f"Rapordaki tutar {fark:+,.2f} TL farklı")
 
 
-def _satir_bul(df: pd.DataFrame, s: DosyaSonucu) -> tuple[int | None, str]:
-    """Önce esas no, sonra ada/parsel (+mahalle) ile eşleştirir."""
-    esas_sutun = "acele_esas" if s.dava_turu == "acele" else "md10_esas" if s.dava_turu == "md10" else None
-    adaylar = df[(df["ada"] == s.ada) & (df["parsel"] == s.parsel)] if s.ada and s.parsel else df.iloc[0:0]
-    if len(adaylar) > 1 and s.mahalle:
-        m = adaylar[adaylar["mahalle"].map(lambda v: tr_kucuk(str(v or ""))) == tr_kucuk(s.mahalle)]
-        if len(m):
-            adaylar = m
-    if len(adaylar) > 1 and esas_sutun and s.esas_no:
-        m = adaylar[adaylar[esas_sutun].map(esas_sade) == s.esas_no]
-        if len(m):
-            adaylar = m
-    if len(adaylar) == 1:
-        return int(adaylar.index[0]), ""
-    if len(adaylar) > 1:
-        return int(adaylar.index[0]), "Listede birden fazla eşleşen satır var, ilki alındı"
-    # ada/parsel okunamadıysa esas no ile dene
-    if s.esas_no:
-        for sut in ("acele_esas", "md10_esas"):
-            m = df[df[sut].map(esas_sade) == s.esas_no]
-            if len(m) == 1:
-                return int(m.index[0]), "Parsel rapordan okunamadı, esas no ile eşleştirildi"
-    return None, "Parsel ana listede bulunamadı"
-
-
-def raporlari_grupla(raporlar: list[RaporBilgisi]) -> list[DosyaSonucu]:
-    gruplar: dict[tuple, DosyaSonucu] = {}
-    for r in raporlar:
-        anahtar = (r.get("esas_no") or "", r.get("ada") or "", r.get("parsel") or "")
-        if not any(anahtar):
-            anahtar = ("?", r.dosya, "")
-        s = gruplar.get(anahtar)
-        if s is None:
-            s = gruplar[anahtar] = DosyaSonucu(
-                dava_turu=r.dava_turu, esas_no=anahtar[0], mahkeme=r.get("mahkeme") or "",
-                ada=anahtar[1], parsel=anahtar[2], mahalle=r.get("mahalle") or "",
-            )
-        if s.dava_turu == "bilinmiyor":
-            s.dava_turu = r.dava_turu
-        s.mahkeme = s.mahkeme or r.get("mahkeme") or ""
-        s.mahalle = s.mahalle or r.get("mahalle") or ""
-        if r.rapor_turu == "fen":
-            s.fen = r
-        elif r.rapor_turu == "bedel":
-            s.bedel = r
-        elif s.fen is None:
-            s.fen = r
-        else:
-            s.bedel = r
-    return list(gruplar.values())
-
-
-def dosyayi_kontrol_et(s: DosyaSonucu, df: pd.DataFrame, ayar: dict) -> None:
+def dosyayi_kontrol_et(s: DosyaSonucu, satir: dict, ayar: dict) -> None:
+    """s: rapordan okunanlar; satir: tablodaki ilgili parsel (iç adlarla) + ödeme yazısı bilgileri."""
     t = ayar.get("toleranslar") or {}
     k = s.kontroller
-
-    idx, not_ = _satir_bul(df, s)
-    s.satir_no = idx
-    if idx is None:
-        k.append(Kontrol("K1", "Parsel eşleşmesi", UYGUN_DEGIL, None, f"{s.mahalle} {s.ada}/{s.parsel}", not_))
-        return
-    satir = df.loc[idx]
-    k.append(Kontrol("K1", "Parsel eşleşmesi", UYARI if not_ else UYGUN, f"{satir['ada']}/{satir['parsel']}", f"{s.ada}/{s.parsel}", not_))
-
-    # Dava türü rapordan anlaşılamadıysa esas no'dan çıkar
-    if s.dava_turu == "bilinmiyor":
-        if s.esas_no and esas_sade(satir["md10_esas"]) == s.esas_no:
-            s.dava_turu = "md10"
-        elif s.esas_no and esas_sade(satir["acele_esas"]) == s.esas_no:
-            s.dava_turu = "acele"
     on = "md10" if s.dava_turu == "md10" else "acele"
 
-    # K2 dosya eşleşmesi
-    beklenen_esas = esas_sade(satir[f"{on}_esas"])
-    beklenen_mah = satir[f"{on}_mahkeme"]
-    if s.esas_no == beklenen_esas and (not s.mahkeme or mahkeme_sade(s.mahkeme) == mahkeme_sade(beklenen_mah)):
+    # K1 parsel: klasör ID ile eşleşen satırın ada/parseli raporla aynı mı
+    beklenen = f"{satir.get('ada')}/{satir.get('parsel')}"
+    if not (s.ada and s.parsel):
+        k.append(Kontrol("K1", "Ada / parsel", UYARI, beklenen, None, "Raporda ada/parsel okunamadı, elle kontrol edin"))
+    elif (s.ada, s.parsel) != (satir.get("ada"), satir.get("parsel")):
+        k.append(Kontrol("K1", "Ada / parsel", UYGUN_DEGIL, beklenen, f"{s.ada}/{s.parsel}", "Rapor başka bir parsele ait"))
+    else:
+        k.append(Kontrol("K1", "Ada / parsel", UYGUN, beklenen, f"{s.ada}/{s.parsel}"))
+
+    # K2 mahkeme / esas no
+    beklenen_esas = esas_sade(satir.get(f"{on}_esas"))
+    beklenen_mah = satir.get(f"{on}_mahkeme") or ""
+    if not beklenen_esas:
+        k.append(Kontrol("K2", "Mahkeme / esas no", UYARI, None, f"{s.mahkeme} {s.esas_no}", "Tabloda esas no boş"))
+    elif s.esas_no == beklenen_esas and (not s.mahkeme or not beklenen_mah or mahkeme_kod(s.mahkeme) == mahkeme_kod(beklenen_mah)):
         k.append(Kontrol("K2", "Mahkeme / esas no", UYGUN, f"{beklenen_mah} {beklenen_esas}", f"{s.mahkeme} {s.esas_no}"))
     else:
         k.append(Kontrol("K2", "Mahkeme / esas no", UYARI if s.esas_no == beklenen_esas else UYGUN_DEGIL,
                          f"{beklenen_mah} {beklenen_esas}", f"{s.mahkeme} {s.esas_no}",
-                         "Esas no veya mahkeme adı listedekinden farklı"))
+                         "Esas no veya mahkeme tablodakinden farklı"))
 
     if s.fen is None:
         k.append(Kontrol("K3", "Fen raporu", EKSIK, aciklama="Bu dosya için fen bilirkişi raporu bulunamadı"))
@@ -185,7 +117,7 @@ def dosyayi_kontrol_et(s: DosyaSonucu, df: pd.DataFrame, ayar: dict) -> None:
     tol = float(t.get("bedel_tl", 1.0))
     # K6 raporlar arası alan tutarlılığı (bedel raporu alanları yazmışsa)
     for alan, ad in (("mulkiyet_alani", "mülkiyet"), ("irtifak_alani", "irtifak")):
-        if s.fen and b.get(alan) is not None and s.fen.get(alan) is not None:
+        if s.fen and s.fen is not b and b.get(alan) is not None and s.fen.get(alan) is not None:
             if abs(b.get(alan) - s.fen.get(alan)) > t.get("raporlar_arasi_alan_m2", 0.01):
                 k.append(Kontrol("K6", f"Raporlar arası {ad} alanı", UYGUN_DEGIL, s.fen.get(alan), b.get(alan),
                                  "Bedel raporu fen raporundan farklı alan kullanmış"))
@@ -217,13 +149,10 @@ def dosyayi_kontrol_et(s: DosyaSonucu, df: pd.DataFrame, ayar: dict) -> None:
     toplam = b.get("toplam_bedel") if b.get("toplam_bedel") is not None else toplam_hes
 
     mahsup = 0.0
-    if on == "acele" and sayi_coz(satir["acele_yatirilan"]):
-        k.append(Kontrol("K13", "Mükerrer ödeme", UYARI, None, sayi_coz(satir["acele_yatirilan"]),
-                         "Listede bu parsel için acele bedeli zaten yatırılmış görünüyor"))
     if on == "md10":
-        mahsup = sayi_coz(satir["acele_yatirilan"])
+        mahsup = sayi_coz(satir.get("acele_toplam"))
         if mahsup is None:
-            k.append(Kontrol("K11", "Mahsup (acele yatırılan)", UYARI, aciklama="Listede acele davasında yatırılan bedel yok"))
+            k.append(Kontrol("K11", "Mahsup (acele yatırılan)", UYARI, aciklama="Tabloda acele davasının toplam bedeli boş"))
             mahsup = 0.0
         elif b.get("mahsup_tutari") is not None and abs(b.get("mahsup_tutari") - mahsup) > tol:
             k.append(Kontrol("K11", "Mahsup (acele yatırılan)", UYGUN_DEGIL, mahsup, b.get("mahsup_tutari"),
@@ -236,13 +165,22 @@ def dosyayi_kontrol_et(s: DosyaSonucu, df: pd.DataFrame, ayar: dict) -> None:
         if fark_hes <= 0:
             k.append(Kontrol("K12", "Fark bedel", UYARI, fark_hes, None, "Ek ödeme yok / iade değerlendirin"))
 
+    odenecek = max(round(toplam - mahsup, 2), 0.0)
+    # K14 mahkemenin ödeme yazısı / muhtırasındaki tutar ile karşılaştır
+    yazi = satir.get("yazi_tutar")
+    if yazi is not None:
+        if abs(yazi - odenecek) <= tol:
+            k.append(Kontrol("K14", "Ödeme yazısındaki tutar", UYGUN, odenecek, yazi))
+        else:
+            k.append(Kontrol("K14", "Ödeme yazısındaki tutar", UYGUN_DEGIL, odenecek, yazi,
+                             "Mahkemenin istediği tutar hesaplanan tutardan farklı"))
+
     s.hesap = {
         "mulkiyet_alani": m_alan, "irtifak_alani": i_alan, "birim_deger": birim, "irtifak_orani": oran,
         "mulkiyet_bedeli": b.get("mulkiyet_bedeli"), "irtifak_bedeli": b.get("irtifak_bedeli"),
-        "muhdesat_bedeli": muh, "toplam_bedel": toplam, "mahsup": mahsup,
-        "odenecek": max(round(toplam - mahsup, 2), 0.0),
-        "banka": satir[f"{on}_banka"], "hesap_no": satir[f"{on}_hesap"],
-        "mahkeme": satir[f"{on}_mahkeme"] or s.mahkeme, "esas_no": beklenen_esas or s.esas_no,
+        "muhdesat_bedeli": muh, "toplam_bedel": toplam, "mahsup": mahsup, "odenecek": odenecek,
+        "banka": satir.get("yazi_banka"), "hesap_no": satir.get("yazi_iban"),
+        "mahkeme": beklenen_mah or s.mahkeme, "esas_no": satir.get(f"{on}_esas") or s.esas_no,
     }
 
 

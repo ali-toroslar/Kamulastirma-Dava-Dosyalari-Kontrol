@@ -1,8 +1,8 @@
-"""Komut satırı kullanımı.
+r"""Komut satırı kullanımı.
 
-  Kontrol:     python ana.py kontrol --liste Liste.xlsx --raporlar Raporlar --cikti Cikti
-  Ödeme emri:  python ana.py odeme --kontrol Cikti/Kontrol_Raporu_....xlsx --liste Liste.xlsx --cikti Cikti
-  Arayüz:      python ana.py   (parametresiz)
+  1. Kontrol:  ENH_Kontrol.exe kontrol --hat "D:\Hatlar\Test" --tablo "D:\Hatlar\Test\Tablo.xlsx" [--dogrulama]
+  2. İşle:     ENH_Kontrol.exe isle --hat "D:\Hatlar\Test" --tablo "...\Tablo.xlsx" [--kontrol rapor.xlsx]
+  Arayüz:      ENH_Kontrol.exe   (parametresiz)
 """
 import argparse
 import sys
@@ -11,7 +11,7 @@ for _akis in (sys.stdout, sys.stderr):  # Windows konsolunda Türkçe karakter h
         _akis.reconfigure(encoding="utf-8", errors="replace")
 from pathlib import Path
 
-from enh.islem import ayar_yukle, kontrol_calistir, odeme_emri_calistir
+from enh.islem import ayar_yukle, isle_calistir, kontrol_calistir, son_kontrol_raporu
 
 
 def main():
@@ -20,24 +20,21 @@ def main():
         return calistir()
     p = argparse.ArgumentParser(description="ENH bilirkişi raporu kontrol programı")
     alt = p.add_subparsers(dest="komut", required=True)
-    k = alt.add_parser("kontrol")
-    k.add_argument("--liste", required=True, type=Path)
-    k.add_argument("--raporlar", required=True, type=Path)
-    k.add_argument("--cikti", default=Path("Cikti"), type=Path)
-    o = alt.add_parser("odeme")
-    o.add_argument("--kontrol", required=True, type=Path)
-    o.add_argument("--liste", required=True, type=Path)
-    o.add_argument("--cikti", default=Path("Cikti"), type=Path)
-    for a in (k, o):
+    k = alt.add_parser("kontrol", help="Yeni raporları oku ve kontrol et")
+    k.add_argument("--dogrulama", action="store_true", help="Tamamlanmış dosyaları da tabloyla karşılaştır")
+    i = alt.add_parser("isle", help="Onaylananları tabloya yaz, ödeme emri üret")
+    i.add_argument("--kontrol", type=Path, default=None, help="Boşsa en son kontrol raporu")
+    for a in (k, i):
+        a.add_argument("--hat", required=True, type=Path)
+        a.add_argument("--tablo", required=True, type=Path)
         a.add_argument("--ayarlar", type=Path, default=None)
     args = p.parse_args()
     ayar = ayar_yukle(args.ayarlar)
-    args.cikti.mkdir(parents=True, exist_ok=True)
     if args.komut == "kontrol":
-        kontrol_calistir(args.liste, args.raporlar, args.cikti, ayar)
+        kontrol_calistir(args.hat, args.tablo, ayar, dogrulama=args.dogrulama)
     else:
-        odeme_emri_calistir(args.kontrol, args.liste, args.cikti, ayar)
-
+        rapor = args.kontrol or son_kontrol_raporu(args.hat, ayar)
+        isle_calistir(args.hat, args.tablo, rapor, ayar)
 
 if __name__ == "__main__":
     main()

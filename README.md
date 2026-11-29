@@ -1,20 +1,45 @@
-# ENH Bilirkişi Raporu Kontrol Programı (prototip v0.1)
+# ENH Bilirkişi Raporu Kontrol Programı (prototip v0.3)
 
 Acele kamulaştırma (2942 s.K. md. 27) ve bedel tespit/tescil (md. 10) davalarında gelen taranmış
 **Fen** ve **Bedel Tespit** bilirkişi raporlarını okur, ana parsel listenizle karşılaştırır, bedel
 hesaplarını yeniden yapar ve onayladığınız dosyalar için **mahkeme / banka / esas no bazında ödeme emri**
 Excel'i hazırlar. Tamamen bilgisayarınızda çalışır, hiçbir veri internete gönderilmez.
 
+## Kurulum ve klasör düzeni
+
+Program **bir kez** kurulur (ör. `C:\ENH_Kontrol` veya ortak bir ağ klasörü). Her hat klasörüne kopyalanmaz.
+Programı açıp **hat klasörünü** ve o hattın **kamulaştırma tablosunu** seçersiniz; son seçimler hatırlanır.
+
+```
+<Hat klasörü>\
+    Kamulastirma_Tablosu.xlsx      (iki satırlı başlıklı takip tablonuz)
+    4\                             (ID NO)
+        27.Madde\  1 Bilirkişi Raporu.pdf, 1.1 Muhtıra.pdf, 3 Ödeme Yazısı.pdf, 4 Dekont.pdf ...
+        10.Madde\  1 Bilirkişi Raporu.pdf, 1.1 Muhtıra.pdf ...
+        8.Madde\   (uzlaşma, program dokunmaz)
+    _ENH_Kontrol\                  (program oluşturur)
+        Islem_Kaydi.xlsx           hangi dosya hangi rapor sürümüyle ne zaman işlendi
+        Kontrol_Raporlari\  Odeme_Emirleri\  Tablo_Yedekleri\  Okuma_Kayitlari\
+```
+
+Belge türü dosya adından anlaşılır: adında "Bilirkişi" geçen rapordur, "Muhtıra" veya "Ödeme Yazısı" geçen
+mahkemenin ödeme yazısıdır (banka, IBAN ve istenen tutar buradan okunur), "Dekont" ödemenin yapıldığını gösterir.
+
 ## Nasıl çalışır (iki adım)
 
-1. **Raporları Oku ve Kontrol Et** – Ana listeyi ve rapor klasörünü seçin. Program her raporu okur
-   (metinli PDF doğrudan, taranmış PDF/TIFF/JPG Türkçe OCR ile), raporları esas no + ada/parsel ile
-   eşleştirir, kontrolleri yapar ve `Kontrol_Raporu_YYYYAAGG.xlsx` üretir.
-2. Kontrol raporunu açın. Yeşil (UYGUN) satırlarda **Onay** sütunu `E` gelir. Sarı (UYARI) satırları
-   `Kontroller` sayfasından inceleyip uygun bulursanız `E` yazın, kaydedin.
-3. **Ödeme Emri Oluştur** – `Odeme_Emri_YYYYAAGG.xlsx` (mahkeme+banka ara toplamlı, genel toplamlı) ve
-   `Ana_Liste_guncel_YYYYAAGG.xlsx` (orijinal listenin kopyası, rapor değerleri ve durum eklenmiş) üretilir.
-   Orijinal listeniz değiştirilmez.
+1. **Yeni Raporları Kontrol Et** – Hat klasöründeki tüm ID / 27.Madde / 10.Madde klasörleri taranır. Yalnızca
+   **yeni** dosyalar okunur; şunlar atlanır ve kontrol raporunun "Atlananlar" sayfasında nedeniyle listelenir:
+   - İşlem kaydında aynı rapor sürümüyle zaten işlenmiş olanlar,
+   - Tabloda o davanın bedelleri zaten dolu olanlar (program kurulmadan önce elle işlenmişler).
+   Rapor sonradan değişirse (ek rapor) dosya yeniden kontrol edilir ve "rapor değişmiş" uyarısı verilir.
+2. Kontrol raporunda yeşil satırlar `E` ile gelir; sarıları inceleyip uygunsa `E` yazın ve kaydedin.
+3. **Onaylananları Tabloya İşle + Ödeme Emri** – Tablonun yedeği alınır, bedeller tablonuzdaki ilgili
+   sütunlara yazılır (**dolu hücrenin üzerine asla yazılmaz**, formüller korunur), dekontu olmayanlar için
+   mahkeme / banka bazında ödeme emri üretilir ve işlem kaydına eklenir. Aynı dosya ikinci kez işlenemez.
+
+"Daha önce tamamlanmış dosyaları da karşılaştır" kutusu işaretlenirse tamamlanmış dosyalar da okunur ve
+rapordaki bedel tablodaki kayıtla karşılaştırılır (K16). Bu mod tabloya hiçbir şey yazmaz; programın
+doğruluğunu eski dosyalarınızla sınamak içindir.
 
 ## Kontroller
 
@@ -31,16 +56,20 @@ Excel'i hazırlar. Tamamen bilgisayarınızda çalışır, hiçbir veri internet
 | K10 | Birim değer / irtifak oranı aynı mahalledeki raporların ortancasından %30'dan fazla sapıyor mu |
 | K11 | Md.10: raporda mahsup edilen tutar = acele davasında yatırdığınız tutar |
 | K12 | Md.10: fark bedel = toplam − mahsup (sıfır/negatifse "ek ödeme yok") |
-| K13 | Acele: listede bu parsel için daha önce ödeme görünüyor mu (mükerrer ödeme uyarısı) |
+| K14 | Mahkemenin muhtıra / ödeme yazısındaki tutar = hesaplanan ödenecek tutar |
+| K15 | Daha önce işlenmiş dosyanın bilirkişi raporu değişmiş mi (ek rapor) |
+| K16 | Doğrulama modu: rapordaki bedel = tabloda kayıtlı bedel |
 
 Toleranslar, ana liste sütun adları ve rapordan okuma desenleri `ayarlar.yaml` dosyasındadır;
 Not Defteri ile değiştirilebilir.
 
-## Ana liste sütunları
+## Tablo sütunları
 
-`ayarlar.yaml` içindeki `sutunlar` bölümü, programın beklediği bilgileri sizin Excel başlıklarınıza
-eşler. Örnek liste: `ornek/Ana_Liste_Ornek.xlsx`. Md.10 mahsubu için **"Acele Yatırılan Toplam Bedel (TL)"**
-sütunu gereklidir; program acele ödeme emri ürettiğinde bu sütunu (boşsa) kendisi doldurur.
+`ayarlar.yaml > tablo > sutunlar` programın kullandığı sütunları tablonuzdaki başlıklara eşler. Aynı adlı
+sütunlar üst satırdaki grup adıyla ayrılır: `ACELE KAMULAŞTIRMA DAVA BİLGİLERİ > DİREK BEDELİ`.
+Md.10 mahsubu için acele grubundaki `TOPLAM KAMULAŞTIRMA BEDELİ` kullanılır. Md.10 onaylandığında
+`DİREK BEDELİ` ve `İRTİFAK BEDELİ` sütunlarına md.10 raporundaki bedeller, `FARK KAMULAŞTIRMA BEDELİ`
+sütununa (toplam − acele toplamı) yazılır.
 
 ## Windows'a kurulum
 
@@ -55,14 +84,14 @@ sütunu gereklidir; program acele ödeme emri ürettiğinde bu sütunu (boşsa) 
 
 Komut satırı kullanımı:
 ```
-python ana.py kontrol --liste Liste.xlsx --raporlar Raporlar --cikti Cikti
-python ana.py odeme --kontrol Cikti\Kontrol_Raporu_....xlsx --liste Liste.xlsx --cikti Cikti
+ENH_Kontrol.exe kontrol --hat "D:\Hatlar\Test" --tablo "D:\Hatlar\Test\Tablo.xlsx" [--dogrulama]
+ENH_Kontrol.exe isle --hat "D:\Hatlar\Test" --tablo "D:\Hatlar\Test\Tablo.xlsx"
 ```
 
 ## Deneme
 
-`python ornek_veri_uret.py` uydurma 6 parsellik bir liste ve 12 rapor üretir (bazıları taranmış görüntü,
-bazıları bilerek hatalı). Beklenen sonuç: 1 UYGUN, 2 UYARI, 3 UYGUN DEĞİL.
+`ornek\Hat_Ornek` klasörü uydurma bir hattır (5 ID, bazı raporlar taranmış, bazıları bilerek hatalı).
+İlk kontrolde beklenen: 1 UYGUN, 2 UYARI, 2 UYGUN DEĞİL, 2 atlanan (tabloda dolu).
 
 ## Bilinen sınırlar (prototip)
 

@@ -68,6 +68,19 @@ def esas_sade(s: str | None) -> str:
     return f"{m.group(1)}/{int(m.group(2))}" if m else bosluk_sade(str(s))
 
 
+def mahkeme_kod(s: str | None) -> str:
+    """'10.ASHM' ile 'EREĞLİ 10. ASLİYE HUKUK MAHKEMESİ' aynı koda iner: '10-ashm'."""
+    s = mahkeme_sade(s)
+    for uzun, kisa in (("asliye hukuk mahkemesi", "ashm"), ("asliye hukuk", "ashm"), ("sulh hukuk mahkemesi", "shm"),
+                       ("kadastro mahkemesi", "km"), ("a.h.m.", "ashm"), ("ahm", "ashm")):
+        s = s.replace(uzun, kisa)
+    m = re.search(r"(\d+)\s*\.?\s*(ashm|shm|km)\b", s)
+    if m:
+        return f"{int(m.group(1))}-{m.group(2)}"
+    m = re.search(r"\b(ashm|shm|km)\b", s)
+    return f"1-{m.group(1)}" if m else s
+
+
 def mahkeme_sade(s: str | None) -> str:
     """Karşılaştırma için: küçük harf, ı/i farkı ve 'T.C.' öneki yok sayılır."""
     s = bosluk_sade(tr_kucuk(str(s or ""))).replace("ı", "i").replace("i̇", "i")

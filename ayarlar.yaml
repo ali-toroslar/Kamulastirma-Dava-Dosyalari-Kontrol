@@ -1,28 +1,50 @@
 # ENH Bilirkişi Raporu Kontrol Programı - Ayarlar
 # Bu dosyayı Not Defteri ile düzenleyebilirsiniz. Kod değiştirmeye gerek yoktur.
 
-# Ana parsel listesindeki sütun başlıkları (sol: programın iç adı, sağ: sizin Excel başlığınız)
-sutunlar:
-  hat: "Hat Adı"
-  il: "İl"
-  ilce: "İlçe"
-  mahalle: "Mahalle/Köy"
-  ada: "Ada"
-  parsel: "Parsel"
-  tapu_alani: "Tapu Alanı (m²)"
-  nitelik: "Niteliği"
-  talep_mulkiyet: "Talep Mülkiyet Alanı (m²)"
-  talep_irtifak: "Talep İrtifak Alanı (m²)"
-  acele_mahkeme: "Acele Mahkeme"
-  acele_esas: "Acele Esas No"
-  acele_banka: "Acele Banka"
-  acele_hesap: "Acele Hesap/IBAN"
-  acele_yatirilan: "Acele Yatırılan Toplam Bedel (TL)"
-  md10_mahkeme: "Md10 Mahkeme"
-  md10_esas: "Md10 Esas No"
-  md10_banka: "Md10 Banka"
-  md10_hesap: "Md10 Hesap/IBAN"
-  durum: "Durum"
+# Kamulaştırma takip tablosu (iki satırlı başlık: üstte grup adı, altta sütun adı)
+# Aynı adlı sütunlar "GRUP > SÜTUN" şeklinde yazılır. Başlıklar büyük/küçük harf ve boşluk farkına duyarsızdır.
+tablo:
+  sayfa: ""            # boşsa ilk sayfa
+  grup_satiri: 1
+  baslik_satiri: 2
+  sutunlar:
+    id: "ID NO"
+    sira: "SIRA NO"
+    proje: "PROJE ADI"
+    il: "İLİ"
+    ilce: "İLÇESİ"
+    mahalle: "MAH\\KÖY"
+    ada: "ADA"
+    parsel: "PARSEL"
+    nitelik: "CİNSİ"
+    tapu_alani: "TAPU YÜZÖLÇÜMÜ"
+    talep_mulkiyet: "MÜLKİYET ALANI"
+    talep_irtifak: "İRTİFAK ALANI"
+    acele_mahkeme: "ACELE KAMULAŞTIRMA DAVA BİLGİLERİ > MAHKEME ADI"
+    acele_esas: "ACELE KAMULAŞTIRMA DAVA BİLGİLERİ > ESAS / D. İŞ NO"
+    acele_direk_bedeli: "ACELE KAMULAŞTIRMA DAVA BİLGİLERİ > DİREK BEDELİ"
+    acele_irtifak_bedeli: "ACELE KAMULAŞTIRMA DAVA BİLGİLERİ > İRTİFAK BEDELİ"
+    acele_toplam: "ACELE KAMULAŞTIRMA DAVA BİLGİLERİ > TOPLAM KAMULAŞTIRMA BEDELİ"
+    acele_aciklama: "ACELE KAMULAŞTIRMA DAVA BİLGİLERİ > AÇIKLAMA"
+    md10_mahkeme: "BEDEL TESPİTİ VE TESCİLİ DAVA BİLGİLERİ > MAHKEME ADI"
+    md10_esas: "BEDEL TESPİTİ VE TESCİLİ DAVA BİLGİLERİ > ESAS / D. İŞ NO"
+    md10_direk_bedeli: "BEDEL TESPİTİ VE TESCİLİ DAVA BİLGİLERİ > DİREK BEDELİ"
+    md10_irtifak_bedeli: "BEDEL TESPİTİ VE TESCİLİ DAVA BİLGİLERİ > İRTİFAK BEDELİ"
+    md10_fark: "BEDEL TESPİTİ VE TESCİLİ DAVA BİLGİLERİ > FARK KAMULAŞTIRMA BEDELİ"
+    md10_aciklama: "BEDEL TESPİTİ VE TESCİLİ DAVA BİLGİLERİ > AÇIKLAMA"
+
+# Hat klasörü düzeni: <Hat klasörü>\<ID NO>\<27.Madde | 10.Madde | 8.Madde>\<belgeler>
+klasor:
+  madde_klasorleri:
+    acele: ["27.madde", "27 madde", "27"]
+    md10: ["10.madde", "10 madde", "10"]
+  # Dosya adında geçen kelimelere göre belge türü (küçük harf, Türkçe karakterli/karaktersiz)
+  belge_turleri:
+    rapor: ["bilirkişi", "bilirkisi", "fen raporu", "bedel raporu"]
+    odeme_yazisi: ["muhtıra", "muhtira", "ödeme yazısı", "odeme yazisi", "depo"]
+    dekont: ["dekont"]
+    karar: ["karar"]
+  calisma_klasoru: "_ENH_Kontrol"   # hat klasörü içinde kayıtların tutulduğu klasör
 
 # Kontrol toleransları
 toleranslar:
@@ -46,6 +68,8 @@ desenler:
     - "(?:T\\.?C\\.?\\s*)?([A-ZÇĞİÖŞÜ][A-ZÇĞİÖŞÜa-zçğıöşü]+\\s+\\d+\\.\\s*ASL[İI]YE\\s+HUKUK\\s+MAHKEMES[İI])"
     - "([A-ZÇĞİÖŞÜ][A-ZÇĞİÖŞÜa-zçğıöşü]+\\s+ASL[İI]YE\\s+HUKUK\\s+MAHKEMES[İI])"
   esas_no:
+    - "(?:D\\.?\\s*İŞ|Değişik\\s+İş)\\s*(?:No|Esas)?\\s*[:.]?\\s*(\\d{4}\\s*/\\s*\\d+)"
+    - "(\\d{4}\\s*/\\s*\\d+)\\s*D\\.?\\s*İŞ"
     - "(?:Dosya|Esas)\\s*(?:No|Numarası)?\\s*[:.]?\\s*(\\d{4}\\s*/\\s*\\d+)"
     - "(\\d{4}\\s*/\\s*\\d+)\\s*(?:E\\.|Esas)"
   il: ["([A-ZÇĞİÖŞÜ][a-zçğıöşü]+)\\s+[İi]li"]
@@ -71,3 +95,12 @@ anahtarlar:
   bedel_raporu: ["bedel tespit", "değer tespit", "kıymet takdir", "bedel raporu", "ziraat mühendisi"]
   acele_dava: ["27. madde", "27.madde", "acele kamulaştırma", "acele el koyma", "acele el atma"]
   md10_dava: ["10. madde", "10.madde", "bedel tespiti ve tescil", "bedel tespit ve tescil"]
+
+# Mahkemenin ödeme yazısı / muhtırasından okunacaklar
+yazi_desenleri:
+  iban: ["(TR\\s?\\d{2}(?:\\s?\\d{4}){5}\\s?\\d{2})"]
+  banka: ["((?:[A-ZÇĞİÖŞÜ][A-Za-zÇĞİÖŞÜçğıöşü.]*\\s+){1,3}(?:BANKASI|Bankası|BANK|Bank)(?:\\s+[A-ZÇĞİÖŞÜ][A-Za-zÇĞİÖŞÜçğıöşü]*\\s+(?:Şubesi|ŞUBESİ|Şb\\.?))?)"]
+  tutar:
+    - "{SAYI}\\s*(?:TL|Türk\\s+Lirası)[^.]{0,150}(?:yatırıl|depo\\s+edil|ödenme)"
+    - "(?:yatırılması|depo\\s+edilmesi)\\s+gereken[^0-9]{0,60}{SAYI}"
+

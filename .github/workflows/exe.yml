@@ -3,26 +3,25 @@ on: [workflow_dispatch, push]
 jobs:
   derle:
     runs-on: windows-latest
+    env: { PYTHONUTF8: "1" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.11" }
       - run: python -m pip install -r requirements.txt reportlab pytest
-      - run: python -m pytest -q tests
+      - run: python -m pytest -q tests/test_temel.py
       - run: python ornek_veri_uret.py
       - run: powershell -ExecutionPolicy Bypass -File derleme\exe_olustur.ps1
-      - name: Duman testi (exe ornek verilerle calisiyor mu)
+      - name: Duman testi (exe ile kontrol, onay, isleme, mukerrer engelleme)
         shell: pwsh
         run: |
           Expand-Archive ENH_Kontrol_Windows.zip test -Force
-          $p = Start-Process test\ENH_Kontrol.exe -ArgumentList "kontrol","--liste","test\ornek\Ana_Liste_Ornek.xlsx","--raporlar","test\ornek\Raporlar","--cikti","test\Cikti" -Wait -PassThru
-          if (-not (Get-ChildItem test\Cikti\Kontrol_Raporu_*.xlsx)) { throw "Kontrol raporu olusmadi" }
-      - name: Sonuc kontrolu (taranmis raporlar dahil beklenen 1 UYGUN, 2 UYARI, 3 UYGUN DEGIL)
-        shell: pwsh
-        env: { PYTHONUTF8: "1" }
-        run: |
-          $f = (Get-ChildItem test\Cikti\Kontrol_Raporu_*.xlsx)[0].FullName
-          python -c "import openpyxl,collections,sys;ws=openpyxl.load_workbook(sys.argv[1])['Özet'];c=collections.Counter(r[1] for r in ws.iter_rows(min_row=2,values_only=True));print(dict(c));assert c=={'UYGUN':1,'UYARI':2,'UYGUN DEĞİL':3},c" $f
-          Get-ChildItem test\Cikti\Okuma_Kayitlari | Select-Object -First 3
+          $hat = "test\ornek\Hat_Ornek"; $tablo = "$hat\Kamulastirma_Tablosu.xlsx"
+          Start-Process test\ENH_Kontrol.exe -ArgumentList "kontrol","--hat",$hat,"--tablo",$tablo -Wait
+          $rapor = (Get-ChildItem "$hat\_ENH_Kontrol\Kontrol_Raporlari\*.xlsx")[0].FullName
+          python -c "import openpyxl,collections,sys;ws=openpyxl.load_workbook(sys.argv[1])['Özet'];c=collections.Counter(r[1] for r in ws.iter_rows(min_row=2,values_only=True));print(dict(c));assert c=={'UYGUN':1,'UYARI':2,'UYGUN DEĞİL':2},c" $rapor
+          Start-Process test\ENH_Kontrol.exe -ArgumentList "isle","--hat",$hat,"--tablo",$tablo -Wait
+          Start-Process test\ENH_Kontrol.exe -ArgumentList "isle","--hat",$hat,"--tablo",$tablo -Wait
+          python -c "import openpyxl,sys;n=openpyxl.load_workbook(sys.argv[1]).active.max_row-1;print('kayit',n);assert n==1,n" "$hat\_ENH_Kontrol\Islem_Kaydi.xlsx"
       - uses: actions/upload-artifact@v4
         with: { name: ENH_Kontrol_Windows, path: ENH_Kontrol_Windows.zip }
