@@ -19,6 +19,7 @@ jobs:
           if (-not (Get-ChildItem test\Cikti\Kontrol_Raporu_*.xlsx)) { throw "Kontrol raporu olusmadi" }
       - name: Sonuc kontrolu (taranmis raporlar dahil beklenen 1 UYGUN, 2 UYARI, 3 UYGUN DEGIL)
         shell: pwsh
+        env: { PYTHONUTF8: "1" }
         run: |
           $f = (Get-ChildItem test\Cikti\Kontrol_Raporu_*.xlsx)[0].FullName
           python -c "import openpyxl,collections,sys;ws=openpyxl.load_workbook(sys.argv[1])['Özet'];c=collections.Counter(r[1] for r in ws.iter_rows(min_row=2,values_only=True));print(dict(c));assert c=={'UYGUN':1,'UYARI':2,'UYGUN DEĞİL':3},c" $f
