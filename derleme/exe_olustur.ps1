@@ -10,9 +10,13 @@ Copy-Item ayarlar.yaml, README.md $hedef
 Copy-Item ornek $hedef -Recurse -Force
 
 # Tesseract OCR (taşınabilir) + Türkçe dil paketi
-$tsUrl = "https://digi.bib.uni-mannheim.de/tesseract/tesseract-ocr-w64-setup-5.4.0.20240606.exe"
-Invoke-WebRequest $tsUrl -OutFile tesseract-setup.exe
-Start-Process .\tesseract-setup.exe -ArgumentList "/S", "/D=$PWD\$hedef\tesseract" -Wait
+# Bilgisayarda kurulu Tesseract klasörü pakete kopyalanır; yoksa Chocolatey ile kurulur.
+$tsKaynak = "C:\Program Files\Tesseract-OCR"
+if (-not (Test-Path "$tsKaynak\tesseract.exe")) {
+    if (Get-Command choco -ErrorAction SilentlyContinue) { choco install tesseract -y --no-progress }
+    else { throw "Tesseract bulunamadi. https://github.com/UB-Mannheim/tesseract/releases adresinden kurup tekrar calistirin." }
+}
+Copy-Item $tsKaynak "$hedef\tesseract" -Recurse -Force
 New-Item -ItemType Directory -Force "$hedef\tesseract\tessdata" | Out-Null
 Invoke-WebRequest "https://github.com/tesseract-ocr/tessdata_best/raw/main/tur.traineddata" -OutFile "$hedef\tesseract\tessdata\tur.traineddata"
 
