@@ -5,6 +5,10 @@ yanlış mahsup) ve bazıları taranmış evrak gibi görüntü PDF olarak üret
 Kullanım: python ornek_veri_uret.py   -> ornek/ klasörünü oluşturur
 """
 import io
+import sys
+for _akis in (sys.stdout, sys.stderr):  # Windows konsolunda Türkçe karakter hatasını önler
+    if _akis is not None and hasattr(_akis, "reconfigure"):
+        _akis.reconfigure(encoding="utf-8", errors="replace")
 import os
 import random
 from pathlib import Path

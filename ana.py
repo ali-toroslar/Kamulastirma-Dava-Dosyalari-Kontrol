@@ -6,6 +6,9 @@
 """
 import argparse
 import sys
+for _akis in (sys.stdout, sys.stderr):  # Windows konsolunda Türkçe karakter hatasını önler
+    if _akis is not None and hasattr(_akis, "reconfigure"):
+        _akis.reconfigure(encoding="utf-8", errors="replace")
 from pathlib import Path
 
 from enh.islem import ayar_yukle, kontrol_calistir, odeme_emri_calistir
