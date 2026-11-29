@@ -7,6 +7,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.11" }
+      - run: python -m pip install -r requirements.txt reportlab pytest
+      - run: python -m pytest -q tests
       - run: python ornek_veri_uret.py
       - run: powershell -ExecutionPolicy Bypass -File derleme\exe_olustur.ps1
       - name: Duman testi (exe ornek verilerle calisiyor mu)
