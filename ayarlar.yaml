@@ -84,13 +84,13 @@ desenler:
   mulkiyet_alani: ["mülkiyet(?:\\s+kamulaştırma)?\\s+alanı\\s*[:]?\\s*{SAYI}", "mülkiyeti\\s+kamulaştırılacak\\s+alan\\s*[:]?\\s*{SAYI}"]
   irtifak_alani: ["irtifak(?:\\s+hakkı)?(?:\\s+kamulaştırma)?\\s+alanı\\s*[:]?\\s*{SAYI}"]
   birim_deger: ["(?:m²|m2|metrekare)\\s+birim\\s+değer[i]?\\s*[:]?\\s*{SAYI}", "birim\\s+(?:değer|fiyat)[ıi]?\\s*[:]?\\s*{SAYI}\\s*TL"]
-  irtifak_orani: ["(?:irtifak|değer\\s+düşüklüğü)\\s+oranı\\s*[:]?\\s*%?\\s*{SAYI}", "%\\s*{SAYI}\\s+(?:oranında\\s+)?(?:irtifak|değer\\s+düşüklüğü)"]
+  irtifak_orani: ["(?:irtifak|değer\\s+düşüklüğü)\\s+oranı\\s*[:]?\\s*%?\\s*{SAYI}", "%\\s*{SAYI}\\s+(?:oranında\\s+)?(?:irtifak\\s+(?:oranı|kaybı)|değer\\s+düşüklüğü)"]
   mulkiyet_bedeli: ["mülkiyet\\s+bedeli\\s*[:]?[^=]{0,90}=\\s*{SAYI}", "mülkiyet\\s+bedeli\\s*[:]?\\s*{SAYI}\\s*TL"]
   irtifak_bedeli: ["irtifak(?:\\s+hakkı)?\\s+bedeli\\s*[:]?[^=]{0,90}=\\s*{SAYI}", "irtifak(?:\\s+hakkı)?\\s+bedeli\\s*[:]?\\s*{SAYI}\\s*TL"]
-  muhdesat_bedeli: ["(?:muhdesat|ağaç|yapı)\\s+bedeli\\s*[:]?\\s*{SAYI}"]
+  muhdesat_bedeli: ["(?:muhdesat|ağaç|yapı)\\s+bedeli\\s*[:]?\\s*{SAYI}\\s*tl", "(?:muhdesat|ağaç|yapı)\\s+bedeli\\s*:[^=]{0,60}=\\s*{SAYI}"]
   toplam_bedel: ["toplam\\s+(?:kamulaştırma\\s+)?bedel[i]?\\s*[:]?\\s*{SAYI}"]
   mahsup_tutari: ["(?:mahsup\\s+edilecek|acele\\s+kamulaştırma\\s+(?:dosyasında|davasında)\\s+(?:depo\\s+edilen|yatırılan))\\s+(?:bedel|tutar)\\s*[:]?\\s*{SAYI}"]
-  fark_bedel: ["(?:fark|bakiye|ödenecek\\s+fark)\\s+bedel[i]?\\s*[:]?\\s*{SAYI}"]
+  fark_bedel: ["(?:bakiye|ödenecek\\s+fark)\\s+bedel[i]?\\s*[:]?\\s*{SAYI}", "fark\\s+bedel[i]?\\s*[:]?\\s*{SAYI}\\s*tl\\s*(?![-x])"]
 
 # Rapor ve dava türünü anlamak için anahtar kelimeler (küçük harf)
 anahtarlar:

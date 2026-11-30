@@ -34,7 +34,11 @@ def ayar_yukle(yol: Path | None = None) -> dict:
 
 
 def calisma_klasoru(hat: Path, ayar: dict) -> Path:
-    return Path(hat) / ayar["klasor"].get("calisma_klasoru", "_ENH_Kontrol")
+    from .okuyucu import onbellek_ayarla
+
+    ck = Path(hat) / ayar["klasor"].get("calisma_klasoru", "_ENH_Kontrol")
+    onbellek_ayarla(ck / "Okuma_Kayitlari" / "onbellek")
+    return ck
 
 
 def _ek(madde: str | None) -> str:
@@ -115,7 +119,8 @@ def _rapor_asamasi(d: DavaKlasoru, satirlar, kayit, ayar, okuma_kl, bildir, dogr
     s.fen = s.bedel = r  # fen ve bedel raporu aynı PDF'te ya da klasörde birlikte
     s.id_no, s.klasor, s.satir_no = d.id_no, str(d.yol), satir["_satir"]
     s.mod = "doğrulama" if dolu else "yeni"
-    satir = dict(satir, yazi_tutar=yazi.get("tutar"), yazi_banka=yazi.get("banka"), yazi_iban=yazi.get("iban"))
+    satir = dict(satir, yazi_tutar=yazi.get("tutar"), yazi_banka=yazi.get("banka"), yazi_iban=yazi.get("iban"),
+                 yazi_tarih=yazi.get("tarih"), yazi_sure_gun=yazi.get("sure_gun"), yazi_vadeli=yazi.get("vadeli"))
     s.belgeler = {"ozet": ozet, "satir": satir, "dekont_var": d.dekont_var}
     dosyayi_kontrol_et(s, satir, ayar)
     if not_:

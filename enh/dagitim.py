@@ -25,7 +25,7 @@ from .ayristirici import bosluk_sade, esas_sade, mahkeme_kod, ocr_duzelt, rapor_
 from .klasor import BELGE_UZANTILARI
 from .okuyucu import belge_oku
 
-ESLESMEYEN, MUKERRER = "_Eslesmeyen", "_Mukerrer"
+ESLESMEYEN, MUKERRER, BOLUNMUS = "_Eslesmeyen", "_Mukerrer", "_Bolunmus_Toplu_PDF"
 TUR_ADI = {"rapor": "Bilirkişi Raporu", "muhtira": "Muhtıra", "karar": "Gerekçeli Karar",
            "odeme_yazisi": "Ödeme Yazısı", "dekont": "Dekont"}
 
@@ -41,6 +41,8 @@ class PlanSatiri:
     neden: str = ""
     esas: str = ""
     ada_parsel: str = ""
+    toplu: Path | None = None  # toplu PDF'ten ayrılmış parçaysa asıl dosya
+    metin_ozet: str = ""
 
 
 def _ozet(p: Path) -> str:
@@ -129,11 +131,30 @@ def plan_olustur(gelen: Path, hat: Path, tablo, ayar: dict, bildir: Callable[[st
     dosyalar = sorted(p for p in Path(gelen).iterdir()
                       if p.is_file() and p.suffix.lower() in BELGE_UZANTILARI)
     plan, ayrilan = [], set()
+    isler: list[tuple[Path, str | None, Path | None]] = []  # (dosya, okunmuş metin, toplu asıl)
     for i, p in enumerate(dosyalar, 1):
         bildir(f"[{i}/{len(dosyalar)}] {p.name}")
-        ps = PlanSatiri(kaynak=p)
+        parcalar = []
+        if p.suffix.lower() == ".pdf":
+            try:
+                parcalar = _toplu_bol(p, ayar, bildir, okuma_klasoru)
+            except Exception as e:
+                bildir(f"   Sayfalar ayrılamadı ({e}); tek belge sayılıyor")
+        if parcalar:
+            bildir(f"   Toplu PDF: {len(parcalar)} ayrı belge bulundu")
+            isler += [(y, m, p) for y, m in parcalar]
+        else:
+            isler.append((p, None, None))
+    for p, hazir_metin, toplu in isler:
+        if toplu:
+            bildir(f"  {p.name}")
+        ps = PlanSatiri(kaynak=p, toplu=toplu)
         try:
-            b = belge_oku(p, ayar, _kok())
+            if hazir_metin is not None:
+                from .okuyucu import OkunanBelge
+                b = OkunanBelge(p, hazir_metin, "toplu")
+            else:
+                b = belge_oku(p, ayar, _kok())
         except Exception as e:
             ps.durum, ps.neden = "Okunamadı", str(e)
             plan.append(ps)
@@ -154,6 +175,10 @@ def plan_olustur(gelen: Path, hat: Path, tablo, ayar: dict, bildir: Callable[[st
             ad = d["dosya_adlari"][ps.tur]
             ozet = _ozet(p)
             ayni = [x for x in kl.glob("*") if x.is_file() and x.stat().st_size == p.stat().st_size and _ozet(x) == ozet] if kl.exists() else []
+            metin_ozet = hashlib.sha1(re.sub(r"\s+", "", b.metin).encode()).hexdigest()
+            ps.metin_ozet = metin_ozet
+            ayni += [x.hedef for x in plan if x.durum == "Taşınacak" and x.hedef and
+                     (getattr(x, "metin_ozet", "") == metin_ozet or (x.kaynak.exists() and _ozet(x.kaynak) == ozet))]
             if ayni:
                 ps.durum, ps.neden, ps.hedef = "Mükerrer", f"Aynı dosya klasörde zaten var: {ayni[0].name}", ayni[0]
             else:
@@ -168,6 +193,28 @@ def plan_olustur(gelen: Path, hat: Path, tablo, ayar: dict, bildir: Callable[[st
                                                      if ps.id_no else "eşleşmedi") + (f" ({ps.neden})" if ps.neden else ""))
         plan.append(ps)
     return plan
+
+
+def _toplu_bol(p: Path, ayar: dict, bildir, okuma_klasoru: Path | None) -> list[tuple[Path, str]]:
+    """Çok sayfalı PDF birden fazla belge içeriyorsa parçalara ayırır (parçalar çalışma klasörüne yazılır)."""
+    import pymupdf
+
+    from .bolucu import bol, sayfa_metinleri
+    from .okuyucu import onbellege_yaz
+
+    with pymupdf.open(p) as pdf:
+        if len(pdf) < 2:
+            return []
+    metinler, guvenler = sayfa_metinleri(p, ayar, _kok(), bildir)
+    hedef = (okuma_klasoru.parent if okuma_klasoru else p.parent) / "Bolunen_Parcalar"
+    parcalar = bol(p, metinler, hedef)
+    if not parcalar:
+        # tek belge: okunan metni sakla, kontrol aşamasında yeniden OCR yapılmasın
+        onbellege_yaz(p, ayar, "\n".join(metinler), "ocr" if guvenler else "metin-katmani",
+                      min(guvenler) if guvenler else None)
+    for y, m in parcalar:
+        onbellege_yaz(y, ayar, m, "ocr" if guvenler else "metin-katmani", min(guvenler) if guvenler else None)
+    return parcalar
 
 
 def _kok():
@@ -185,7 +232,7 @@ def plan_yaz(plan: list[PlanSatiri], yol: Path, uygulandi: bool = False) -> Path
         c.font = Font(bold=True)
     renk = {"Diğer madde": "DDEBF7", "Taşınacak": "E2EFDA", "Taşındı": "E2EFDA", "Mükerrer": "D9D9D9", "Eşleşmedi": "FFF2CC", "Okunamadı": "F8CBAD"}
     for p in plan:
-        ws.append([p.durum, p.kaynak.name, TUR_ADI.get(p.tur, ""), p.id_no, {"acele": "27", "md10": "10"}.get(p.madde, ""),
+        ws.append([p.durum, p.kaynak.name + (f"  (toplu: {p.toplu.name})" if p.toplu else ""), TUR_ADI.get(p.tur, ""), p.id_no, {"acele": "27", "md10": "10"}.get(p.madde, ""),
                    p.esas, str(p.hedef) if p.hedef else "", p.neden])
         ws.cell(row=ws.max_row, column=1).fill = PatternFill("solid", fgColor=renk.get(p.durum, "FFFFFF"))
     for i, g in enumerate([12, 40, 18, 8, 7, 14, 70, 60], 1):
@@ -201,6 +248,11 @@ def plan_uygula(plan: list[PlanSatiri], gelen: Path, bildir: Callable[[str], Non
         if not p.kaynak.exists():
             continue
         if p.durum == "Diğer madde":
+            if p.toplu:  # toplu PDF'in parçası: diğer akış bulsun diye gelen klasörüne konur
+                hedef = Path(gelen) / p.kaynak.name
+                if not hedef.exists():
+                    shutil.move(str(p.kaynak), str(hedef))
+                    p.kaynak = hedef
             continue  # gelen klasöründe kalır
         if p.durum == "Taşınacak":
             p.hedef.parent.mkdir(parents=True, exist_ok=True)
@@ -217,6 +269,12 @@ def plan_uygula(plan: list[PlanSatiri], gelen: Path, bildir: Callable[[str], Non
             shutil.move(str(p.kaynak), str(Path(gelen) / ESLESMEYEN / p.kaynak.name))
             p.durum = "Eşleşmedi"
         sayac[p.durum if p.durum in sayac else "Eşleşmedi"] += 1
+    for toplu in {p.toplu for p in plan if p.toplu}:
+        if toplu.exists():  # asıl toplu PDF silinmez, ayrı klasöre alınır (bir daha bölünmesin)
+            (Path(gelen) / BOLUNMUS).mkdir(exist_ok=True)
+            hedef = Path(gelen) / BOLUNMUS / toplu.name
+            if not hedef.exists():
+                shutil.move(str(toplu), str(hedef))
     bildir(f"Taşınan: {sayac['Taşındı']}, mükerrer: {sayac['Mükerrer']}, eşleşmeyen: {sayac['Eşleşmedi']}")
     return sayac
 

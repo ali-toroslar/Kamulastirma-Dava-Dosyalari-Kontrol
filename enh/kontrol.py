@@ -126,10 +126,14 @@ def dosyayi_kontrol_et(s: DosyaSonucu, satir: dict, ayar: dict) -> None:
 
     m_alan = b.get("mulkiyet_alani", s.fen.get("mulkiyet_alani") if s.fen else None)
     i_alan = b.get("irtifak_alani", s.fen.get("irtifak_alani") if s.fen else None)
-    birim = b.get("birim_deger")
+    tapu = b.get("tapu_alani") or sayi_coz(satir.get("tapu_alani"))
+    parsel_degeri = b.get("parsel_degeri")
+    # Gerçek raporlar: irtifak bedeli = parsel değeri x (irtifak alanı / tapu alanı) x değer kaybı oranı.
+    # Parsel değeri ağaç/muhdesat bedelini de içerir; birim değer = parsel değeri / tapu alanı.
+    birim = round(parsel_degeri / tapu, 4) if parsel_degeri and tapu else b.get("birim_deger")
     oran = b.get("irtifak_orani")
     if (oran is None or not 0 < oran <= 100) and b.get("irtifak_bedeli") and i_alan and birim:
-        # OCR '%' işaretini sıklıkla '9' / '96' okur (%40 -> 940). Oranı rapordaki bedelden geri hesapla.
+        # OCR '%' işaretini sıklıkla '9' / '5' okur (%35 -> 535). Oranı rapordaki bedelden geri hesapla.
         tahmin = round(b.get("irtifak_bedeli") / (i_alan * birim) * 100, 2)
         k.append(Kontrol("K8", "İrtifak oranı okunması", UYARI, tahmin, oran,
                          f"Oran okunamadı; rapordaki bedelden %{tahmin:g} hesaplandı, raporla karşılaştırın"))
@@ -137,40 +141,76 @@ def dosyayi_kontrol_et(s: DosyaSonucu, satir: dict, ayar: dict) -> None:
     oran_k = oran / 100 if oran is not None else None
 
     m_hes = m_alan * birim if None not in (m_alan, birim) else None
-    i_hes = i_alan * birim * oran_k if None not in (i_alan, birim, oran_k) else None
+    i_hes = None
+    if None not in (i_alan, oran_k):
+        if parsel_degeri and tapu:
+            i_hes = parsel_degeri * i_alan / tapu * oran_k
+            # Bilirkişiler değer azalış yüzdesini çoğu zaman 2 haneye yuvarlar (%4,68): o hesap da kabul
+            yuvarli = parsel_degeri * round(i_alan * oran_k * 100 / tapu, 2) / 100
+            if b.get("irtifak_bedeli") is not None and abs(b.get("irtifak_bedeli") - yuvarli) <= tol < abs(b.get("irtifak_bedeli") - i_hes):
+                i_hes = yuvarli
+        elif birim is not None:
+            i_hes = i_alan * birim * oran_k
     if (m_alan or 0) > 0 or b.get("mulkiyet_bedeli"):
         k.append(_bedel_kontrol("K7", "Mülkiyet bedeli", m_hes, b.get("mulkiyet_bedeli"), tol))
     if (i_alan or 0) > 0 or b.get("irtifak_bedeli"):
         k.append(_bedel_kontrol("K8", "İrtifak bedeli", i_hes, b.get("irtifak_bedeli"), tol))
 
-    muh = b.get("muhdesat_bedeli") or 0.0
+    muh = 0.0 if parsel_degeri else (b.get("muhdesat_bedeli") or 0.0)
     toplam_hes = (b.get("mulkiyet_bedeli") or 0.0) + (b.get("irtifak_bedeli") or 0.0) + muh
-    k.append(_bedel_kontrol("K9", "Toplam bedel", toplam_hes, b.get("toplam_bedel"), tol))
+    if b.get("toplam_bedel") is not None:
+        k.append(_bedel_kontrol("K9", "Toplam bedel", toplam_hes, b.get("toplam_bedel"), tol))
     toplam = b.get("toplam_bedel") if b.get("toplam_bedel") is not None else toplam_hes
 
     mahsup = 0.0
+    pay = None
     if on == "md10":
-        mahsup = sayi_coz(satir.get("acele_toplam"))
-        if mahsup is None:
+        acele_toplam = sayi_coz(satir.get("acele_toplam"))
+        davali_bedel = b.get("davali_bedel")
+        hak = toplam  # davalılara düşen bedel (hisseli taşınmazda yalnız davalıların payı)
+        if davali_bedel is not None and toplam:
+            pay = b.get("davali_pay") or round(davali_bedel / toplam, 6)
+            hak = davali_bedel
+            beklenen = toplam * pay
+            k.append(_bedel_kontrol("K13", f"Davalılar payına düşen bedel (pay {b.get('davali_pay_yazi') or f'{pay:.4f}'})",
+                                    beklenen, davali_bedel, tol))
+        if acele_toplam is None:
             k.append(Kontrol("K11", "Mahsup (acele yatırılan)", UYARI, aciklama="Tabloda acele davasının toplam bedeli boş"))
-            mahsup = 0.0
-        elif b.get("mahsup_tutari") is not None and abs(b.get("mahsup_tutari") - mahsup) > tol:
-            k.append(Kontrol("K11", "Mahsup (acele yatırılan)", UYGUN_DEGIL, mahsup, b.get("mahsup_tutari"),
-                             "Raporda mahsup edilen tutar sizin yatırdığınızdan farklı"))
+            mahsup = b.get("mahsup_tutari") or 0.0
         else:
-            k.append(Kontrol("K11", "Mahsup (acele yatırılan)", UYGUN, mahsup, b.get("mahsup_tutari", mahsup)))
-        fark_hes = round(toplam - mahsup, 2)
+            mahsup = round(acele_toplam * (pay or 1.0), 2)
+            acik = f"Acele toplamı {acele_toplam:,.2f} TL x davalı payı" if pay and pay < 0.9999 else ""
+            if b.get("mahsup_tutari") is not None and abs(b.get("mahsup_tutari") - mahsup) > tol:
+                k.append(Kontrol("K11", "Mahsup (acele yatırılan)", UYGUN_DEGIL, mahsup, b.get("mahsup_tutari"),
+                                 "Raporda düşülen acele bedeli sizin yatırdığınızdan farklı" + (f" ({acik})" if acik else "")))
+            else:
+                k.append(Kontrol("K11", "Mahsup (acele yatırılan)", UYGUN, mahsup, b.get("mahsup_tutari", mahsup), acik))
+        fark_hes = round(hak - mahsup, 2)
         if b.get("fark_bedel") is not None:
-            k.append(_bedel_kontrol("K12", "Fark bedel", fark_hes, b.get("fark_bedel"), tol))
+            k.append(_bedel_kontrol("K12", "Fark bedel (davalılara ödenecek)", fark_hes, b.get("fark_bedel"), tol))
         if fark_hes <= 0:
             k.append(Kontrol("K12", "Fark bedel", UYARI, fark_hes, None, "Ek ödeme yok / iade değerlendirin"))
+        toplam_for_odeme = hak
+    else:
+        toplam_for_odeme = toplam
 
-    odenecek = max(round(toplam - mahsup, 2), 0.0)
+    odenecek = max(round(toplam_for_odeme - mahsup, 2), 0.0)
+    # Kuruş farkları (hisse yuvarlaması): mahkemenin istediği / raporun yazdığı tutar ödenir
+    if on == "md10" and b.get("fark_bedel") is not None and abs(b.get("fark_bedel") - odenecek) <= tol:
+        odenecek = b.get("fark_bedel")
     # K14 mahkemenin ödeme yazısı / muhtırasındaki tutar ile karşılaştır
     yazi = satir.get("yazi_tutar")
     if yazi is not None:
+        ek = []
+        if satir.get("yazi_tarih"):
+            ek.append(f"yazı tarihi {satir.get('yazi_tarih')}")
+        if satir.get("yazi_sure_gun"):
+            ek.append(f"{satir.get('yazi_sure_gun')} günlük süre (tebliğden itibaren)")
+        if satir.get("yazi_vadeli"):
+            ek.append("vadeli hesaba depo istenmiş")
         if abs(yazi - odenecek) <= tol:
-            k.append(Kontrol("K14", "Ödeme yazısındaki tutar", UYGUN, odenecek, yazi))
+            k.append(Kontrol("K14", "Ödeme yazısındaki tutar", UYGUN, odenecek, yazi, "; ".join(ek)))
+            odenecek = yazi
         else:
             k.append(Kontrol("K14", "Ödeme yazısındaki tutar", UYGUN_DEGIL, odenecek, yazi,
                              "Mahkemenin istediği tutar hesaplanan tutardan farklı"))
@@ -178,7 +218,7 @@ def dosyayi_kontrol_et(s: DosyaSonucu, satir: dict, ayar: dict) -> None:
     s.hesap = {
         "mulkiyet_alani": m_alan, "irtifak_alani": i_alan, "birim_deger": birim, "irtifak_orani": oran,
         "mulkiyet_bedeli": b.get("mulkiyet_bedeli"), "irtifak_bedeli": b.get("irtifak_bedeli"),
-        "muhdesat_bedeli": muh, "toplam_bedel": toplam, "mahsup": mahsup, "odenecek": odenecek,
+        "muhdesat_bedeli": muh or None, "toplam_bedel": toplam, "parsel_degeri": parsel_degeri, "davali_pay": pay, "mahsup": mahsup, "odenecek": odenecek,
         "banka": satir.get("yazi_banka"), "hesap_no": satir.get("yazi_iban"),
         "mahkeme": beklenen_mah or s.mahkeme, "esas_no": satir.get(f"{on}_esas") or s.esas_no,
     }

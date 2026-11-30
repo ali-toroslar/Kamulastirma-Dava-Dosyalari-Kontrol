@@ -93,7 +93,17 @@ merve meryem mine münevver müzeyyen naciye nazife nazlı nermin neslihan nesri
 nimet nur nuran nuray nurcan nurhan nursel nurten oya özlem pakize pembe perihan rabia rahime raziye
 rukiye sabriye saadet sacide safiye sakine selma semra serap sevda sevgi sevim sevil seyhan sibel sinem
 songül sultan sümeyye şahika şenay şerife şeyma şükran tuba tuğba türkan ülkü ümmü ümran yasemin yeter
-yıldız zehra zeliha zeynep zübeyde zuhal
+yıldız zehra zeliha zeynep zübeyde zuhal aslı cansu memik serpil zarife ökkeş şerif nazmiye hamide
+mehmet emin ahmet hacı halil hamit hanım hediye hilal hümeyra irem kamile kıymet mukaddes naime necla nefise
+nergis nesibe saniye semiha senem sevgül sultan şengül şeyda ümran vesile yurdagül zahide zekiye zennure
+""".split())
+
+# Tek başına geçtiğinde ad olmayabilecek kelimeler: yalnız başına karartılmaz (ad + soyad olarak karartılır)
+BELIRSIZ_ADLAR = set("""
+yeter deniz bahar yıldız doğan demir aslan sultan nur umut ümit barış onur kader güven şahin polat yavuz yılmaz
+kaya cuma ozan efe can cem ilker erdem okan özgür yaşar zafer bayram ramazan kurtuluş kudret hikmet nimet
+saadet sevgi sevda sevim gül lale pembe elmas cennet hava tekin turan yüksel aydın uğur gönül ümran veli kamil
+nuri sabri sami salih halit hamdi baki arif adil aziz emin kerim kemal metin murat mesut rıza ülkü fatih selim
 """.split())
 
 _HARF_B = "A-ZÇĞİÖŞÜÂÎÛ"
@@ -138,6 +148,7 @@ class Tanima:
     """Bir klasör boyunca biriken bilgi: bulunan adlar ve takma adları."""
     adlar: dict[str, str] = field(default_factory=dict)     # "ahmet yılmaz" -> "KISI-1"
     soyadlar: set[str] = field(default_factory=set)
+    ilk_adlar: set[str] = field(default_factory=set)
 
     def takma(self, anahtar: str) -> str:
         if anahtar not in self.adlar:
@@ -156,6 +167,8 @@ class Tanima:
         self.takma(anahtar)
         if len(kel) >= 2 and len(kel[-1]) >= 3 and kel[-1] not in DUR_KELIMELERI:
             self.soyadlar.add(kel[-1])
+        if len(kel) >= 2 and len(kel[0]) >= 3 and kel[0] not in DUR_KELIMELERI:
+            self.ilk_adlar.add(kel[0])  # belgelerde ad-soyad olarak geçmiş: tek başına geçtiği yer de karartılır
         return anahtar
 
 
@@ -203,8 +216,11 @@ def _ad_dizisi(bl: list[_Belirtec], j: int, en_fazla: int = 5) -> int:
     """j'den itibaren ad sayılan kelime sayısı (aynı satırda)."""
     n = 0
     while j + n < len(bl) and n < en_fazla and _ad_kelimesi(bl[j + n]):
-        if n and bl[j + n].satir != bl[j].satir:
-            break
+        if n and bl[j + n].satir != bl[j + n - 1].satir:
+            # "Yeter\nKARALAR": satır sonunda kalan ada alt satırdaki BÜYÜK HARF soyadı eklenir
+            if not (n == 1 and bl[j + n].satir - bl[j].satir == 1 and bl[j + n].cekirdek.isupper()
+                    and len(bl[j + n].cekirdek) >= 3):
+                break
         n += 1
         if bl[j + n - 1].ham.endswith((",", ";", ")")):
             break
@@ -279,6 +295,8 @@ def tani(metin: str, tanima: Tanima) -> list[Bulgu]:
         n = _etiket_eslesir(bl, i, AD_ETIKETLERI)
         if n:
             j = i + n
+            while j < len(bl) and bl[j].ham in (":", "-", "–", ":-") and bl[j].satir - bl[j - 1].satir <= 1:
+                j += 1
             # etiket satır sonundaysa ad bir alt satırda olabilir
             ilk = True
             while j < len(bl):
@@ -304,8 +322,8 @@ def tani(metin: str, tanima: Tanima) -> list[Bulgu]:
         # etiketsiz: yaygın bir adla başlayan ve ardından büyük harfli kelime gelen dizi
         if bl[i].kucuk in ADLAR and _ad_kelimesi(bl[i]):
             k = _ad_dizisi(bl, i)
-            if k >= 2:
-                ad_bulgu(i, k)
+            if k >= 2 or bl[i].kucuk not in BELIRSIZ_ADLAR:
+                ad_bulgu(i, k)  # ad + soyad ya da tek başına yaygın bir ad (ör. hisse tablosundaki "Cansu")
                 i += k
                 continue
         i += 1
@@ -331,7 +349,7 @@ def tani_bilinen(metin: str, tanima: Tanima, bulgular: list[Bulgu]) -> list[Bulg
                 break
         if bulundu:
             continue
-        if bl[i].kucuk in tanima.soyadlar and AD_KELIME.match(bl[i].cekirdek):
+        if (bl[i].kucuk in tanima.soyadlar or bl[i].kucuk in tanima.ilk_adlar) and AD_KELIME.match(bl[i].cekirdek):
             ek.append(Bulgu(bl[i].bas, bl[i].bas + len(bl[i].ham.rstrip(_NOKTALAMA)), "AD", ""))
         i += 1
     return bulgular + ek

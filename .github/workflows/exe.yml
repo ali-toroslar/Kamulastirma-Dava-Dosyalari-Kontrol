@@ -9,7 +9,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.11" }
       - run: python -m pip install -r requirements.txt reportlab pytest
-      - run: python -m pytest -q tests/test_temel.py tests/test_anonim_guvenlik.py
+      - run: python -m pytest -q tests/test_temel.py tests/test_anonim_guvenlik.py tests/test_gercek_duzen.py
       - run: python ornek_veri_uret.py
       - run: python ornek_veri_uret.py --gelen
       - run: powershell -ExecutionPolicy Bypass -File derleme\exe_olustur.ps1

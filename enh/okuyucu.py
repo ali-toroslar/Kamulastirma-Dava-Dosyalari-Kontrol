@@ -14,6 +14,36 @@ from pathlib import Path
 
 GORUNTU_UZANTILARI = {".jpg", ".jpeg", ".png", ".tif", ".tiff", ".bmp"}
 
+# OCR yavaştır (sayfa başına birkaç saniye). Okunan metin, hat klasörünün _ENH_Kontrol klasöründe
+# dosyanın içerik özetiyle saklanır; aynı dosya (ör. dağıtımda okunup taşınan) tekrar OCR'lanmaz.
+ONBELLEK: dict = {"klasor": None}
+
+
+def onbellek_ayarla(klasor: Path | None) -> None:
+    ONBELLEK["klasor"] = Path(klasor) if klasor else None
+
+
+def _onbellek_yolu(dosya: Path, ayar: dict) -> Path | None:
+    import hashlib
+    import json
+
+    kl = ONBELLEK.get("klasor")
+    if not kl:
+        return None
+    ocr = ayar.get("ocr") or {}
+    h = hashlib.sha1(Path(dosya).read_bytes())
+    h.update(json.dumps([ocr.get("dil"), ocr.get("dpi"), ocr.get("min_metin_karakter")]).encode())
+    return kl / f"{h.hexdigest()}.json"
+
+
+def onbellege_yaz(dosya: Path, ayar: dict, metin: str, yontem: str, guven: float | None) -> None:
+    import json
+
+    y = _onbellek_yolu(dosya, ayar)
+    if y:
+        y.parent.mkdir(parents=True, exist_ok=True)
+        y.write_text(json.dumps({"metin": metin, "yontem": yontem, "guven": guven}, ensure_ascii=False), encoding="utf-8")
+
 
 @dataclass
 class OkunanBelge:
@@ -53,6 +83,22 @@ def _ocr_goruntu(img, dil: str) -> tuple[str, float]:
 
 
 def belge_oku(dosya: Path, ayar: dict, kok: Path) -> OkunanBelge:
+    import json
+
+    y = _onbellek_yolu(dosya, ayar)
+    if y and y.exists():
+        try:
+            v = json.loads(y.read_text(encoding="utf-8"))
+            return OkunanBelge(dosya, v["metin"], v["yontem"], v.get("guven"))
+        except Exception:
+            pass
+    b = _belge_oku(dosya, ayar, kok)
+    if y:
+        onbellege_yaz(dosya, ayar, b.metin, b.yontem, b.ocr_guven)
+    return b
+
+
+def _belge_oku(dosya: Path, ayar: dict, kok: Path) -> OkunanBelge:
     ocr = ayar.get("ocr") or {}
     dil = ocr.get("dil", "tur")
     dpi = int(ocr.get("dpi", 300))

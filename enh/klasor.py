@@ -107,6 +107,14 @@ def odeme_yazisi_ayristir(metin: str, ayar: dict) -> dict:
                 v = m.group(1)
                 sonuc[alan] = sayi_coz(v) if alan == "tutar" else re.sub(r"\s+", " ", v).strip()
                 break
+    m = re.search(r"(\d+)\s*g[üu]nl[üu]k\s+s[üu]re", kucuk)
+    if m:
+        sonuc["sure_gun"] = int(m.group(1))
+    tarihler = re.findall(r"\b(\d{2}[./]\d{2}[./]\d{4})\b", duz)
+    if tarihler:
+        sonuc["tarih"] = tarihler[-1].replace("/", ".")
+    if re.search(r"vadeli\s+hesab", kucuk):
+        sonuc["vadeli"] = True
     if "iban" in sonuc:
         sonuc["iban"] = re.sub(r"\s", "", sonuc["iban"]).upper()
     return sonuc

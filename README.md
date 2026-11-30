@@ -1,10 +1,22 @@
-# ENH Bilirkişi Raporu Kontrol Programı (prototip v0.6)
+# ENH Bilirkişi Raporu Kontrol Programı (prototip v0.7)
 
 Acele kamulaştırma (2942 s.K. md. 27) ve bedel tespit/tescil (md. 10) davalarında gelen taranmış
 **Fen** ve **Bedel Tespit** bilirkişi raporlarını okur, ana parsel listenizle karşılaştırır, bedel
 hesaplarını yeniden yapar ve onayladığınız dosyalar için **mahkeme / banka / esas no bazında ödeme emri**
 Excel'i hazırlar. Tamamen bilgisayarınızda çalışır, hiçbir veri internete gönderilmez.
 
+
+
+## Gerçek rapor düzeni ve toplu taranmış PDF (v0.7)
+- Bilirkişi raporlarında irtifak bedeli şöyle kontrol edilir: **parsel değeri × (irtifak alanı / tapu alanı) × değer kaybı oranı**.
+  Parsel değeri ağaç/muhdesat bedelini içerebilir; bilirkişinin yüzdeyi 2 haneye yuvarlaması kabul edilir.
+- 10. madde hisseli taşınmazlar: davalıların payına düşen bedel (K13), acele bedelinin davalı payı kadar mahsubu (K11),
+  davalılara ödenecek fark (K12) ve muhtıradaki tutar (K14) karşılaştırılır. Ödeme emrine mahkemenin istediği tutar yazılır.
+- Muhtıradan tutar, yazı tarihi, süre (gün) ve "vadeli hesaba depo" bilgisi okunur.
+- **Toplu PDF:** Gelen klasöründeki çok sayfalı bir PDF birden fazla belge içeriyorsa (ör. 20 dosyanın raporu tek taramada)
+  "1. Gelen Evrakı Dağıt" adımı sayfa numaralarına ve başlıklara bakarak belgeleri ayırır, her birini kendi ID klasörüne koyar.
+  Asıl toplu PDF silinmez, `Gelen\_Bolunmus_Toplu_PDF` klasörüne alınır.
+- OCR bir kez yapılır: okunan metin `_ENH_Kontrol\Okuma_Kayitlari\onbellek` içinde saklanır, kontrol adımı aynı dosyayı yeniden OCR'lamaz.
 
 ## Veri güvenliği ve anonimleştirme (v0.6)
 - Program internete bağlanmaz; açılışta ağ erişimini kendi içinde kapatır. Ayrıntı: [GUVENLIK.md](GUVENLIK.md).
