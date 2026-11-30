@@ -108,7 +108,8 @@ EPOSTA_RE = re.compile(r"[\w.+-]+[@©®][\w-]+(?:\.[\w-]+)+")
 TEL_RE = re.compile(r"(?<![\d.,/])(?:\+?90[\s-]?|0)\s?\(?[2-5]\d{2}\)?[\s.-]?\d{3}[\s.-]?\d{2}[\s.-]?\d{2}(?![\d.,])"
                     r"|(?<![\d.,/])\(?5\d{2}\)?[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2}(?![\d.,])")
 # UYAP doğrulama kodu: tire ile ayrılmış 3+ harf-rakam grubu, ör. "AbC1d2E - FgH3i4J - kL5mN6o - pQ7r8S"
-KOD_RE = re.compile(r"\b[A-Za-z0-9+/=]{5,}(?:\s?-\s?[A-Za-z0-9+/=]{4,}){2,}")
+_TIRE = "-\u00ad\u2010\u2011\u2012\u2013\u2014\u2212"  # PDF'lerde tire farklı karakterlerle gelebilir
+KOD_RE = re.compile(rf"\b[A-Za-z0-9+/=]{{5,}}(?:\s?[{_TIRE}]\s?[A-Za-z0-9+/=]{{4,}}){{2,}}")
 SOKAK_RE = re.compile(
     rf"(?:[{_HARF_B}0-9][\w.]*\s){{1,4}}(?:Sokak|Sokağı|Sok\.|Sk\.|Cadde(?:si)?|Cad\.|Bulvar(?:ı)?|Blv\.)"
     r"(?:\s*(?:No|Numara)\s*[:.]?\s*\d+[/\w-]*)?(?:\s*(?:D|Daire|Kat)\s*[:.]?\s*\d+)*")
