@@ -33,6 +33,13 @@ class DavaKlasoru:
         return h.hexdigest()[:16]
 
     @property
+    def karar_ozeti(self) -> str:
+        h = hashlib.sha1()
+        for p in sorted(self.belgeler.get("karar", [])):
+            h.update(p.read_bytes())
+        return h.hexdigest()[:16]
+
+    @property
     def dekont_var(self) -> bool:
         return bool(self.belgeler.get("dekont"))
 
@@ -79,8 +86,8 @@ def hat_tara(hat: Path, ayar: dict) -> tuple[list[DavaKlasoru], list[str]]:
                         d.belgeler.setdefault(tur, []).append(f)
             # Ek rapor ("1 Bilirkişi Raporu (2).pdf") önce okunur ki güncel değerler esas alınsın
             d.belgeler.get("rapor", []).sort(key=_ek_no, reverse=True)
-            if not d.belgeler.get("rapor"):
-                notlar.append(f"ID {id_no} / {madde_kl.name}: bilirkişi raporu yok, atlandı")
+            if not d.belgeler.get("rapor") and not d.belgeler.get("karar"):
+                notlar.append(f"ID {id_no} / {madde_kl.name}: bilirkişi raporu veya karar yok, atlandı")
                 continue
             davalar.append(d)
     return davalar, notlar

@@ -28,6 +28,9 @@ tablo:
     acele_aciklama: "ACELE KAMULAŞTIRMA DAVA BİLGİLERİ > AÇIKLAMA"
     md10_mahkeme: "BEDEL TESPİTİ VE TESCİLİ DAVA BİLGİLERİ > MAHKEME ADI"
     md10_esas: "BEDEL TESPİTİ VE TESCİLİ DAVA BİLGİLERİ > ESAS / D. İŞ NO"
+    md10_tarih: "BEDEL TESPİTİ VE TESCİLİ DAVA BİLGİLERİ > TARİH"
+    md10_karar_tarihi: "BEDEL TESPİTİ VE TESCİLİ DAVA BİLGİLERİ > KARAR TARİHİ"
+    md10_karar_no: "BEDEL TESPİTİ VE TESCİLİ DAVA BİLGİLERİ > KARAR NO"
     md10_direk_bedeli: "BEDEL TESPİTİ VE TESCİLİ DAVA BİLGİLERİ > DİREK BEDELİ"
     md10_irtifak_bedeli: "BEDEL TESPİTİ VE TESCİLİ DAVA BİLGİLERİ > İRTİFAK BEDELİ"
     md10_fark: "BEDEL TESPİTİ VE TESCİLİ DAVA BİLGİLERİ > FARK KAMULAŞTIRMA BEDELİ"
@@ -125,3 +128,10 @@ dagitim:
   madde_klasor_adi:
     acele: "27.Madde"
     md10: "10.Madde"
+
+# 10. madde kararlarında kanuni faiz (3095 s.K.). Oran değişirse yeni satır ekleyin: "gg.aa.yyyy": yıllık %
+# Bu oranları kullanmadan önce güncel mevzuattan kontrol edin.
+faiz:
+  kanuni_faiz_oranlari:
+    "01.01.2006": 9
+    "01.06.2024": 24

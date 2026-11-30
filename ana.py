@@ -1,11 +1,13 @@
 r"""Komut satırı kullanımı.
 
+  --madde 27 veya --madde 10 ile yalnızca o maddenin dosyaları işlenir (iki ayrı akış).
   0. Dağıt:    ENH_Kontrol.exe dagit --gelen "D:\Gelen" --hat "D:\Hatlar\Test" --tablo "...\Tablo.xlsx" [--uygula]
   1. Kontrol:  ENH_Kontrol.exe kontrol --hat "D:\Hatlar\Test" --tablo "D:\Hatlar\Test\Tablo.xlsx" [--dogrulama]
   2. İşle:     ENH_Kontrol.exe isle --hat "D:\Hatlar\Test" --tablo "...\Tablo.xlsx" [--kontrol rapor.xlsx]
   Arayüz:      ENH_Kontrol.exe   (parametresiz)
 """
 import argparse
+import datetime as dt
 import sys
 for _akis in (sys.stdout, sys.stderr):  # Windows konsolunda Türkçe karakter hatasını önler
     if _akis is not None and hasattr(_akis, "reconfigure"):
@@ -28,20 +30,24 @@ def main():
     d = alt.add_parser("dagit", help="Toplu gelen evrakı ID/madde klasörlerine dağıt")
     d.add_argument("--gelen", required=True, type=Path)
     d.add_argument("--uygula", action="store_true", help="Verilmezse yalnızca plan hazırlanır, dosya taşınmaz")
+    k.add_argument("--odeme-tarihi", default=None, help="10. madde faiz hesabı için ödeme tarihi (gg.aa.yyyy), boşsa bugün")
     for a in (k, i, d):
+        a.add_argument("--madde", choices=["27", "10"], default=None, help="27 = acele akışı, 10 = bedel tespit akışı")
         a.add_argument("--hat", required=True, type=Path)
         a.add_argument("--tablo", required=True, type=Path)
         a.add_argument("--ayarlar", type=Path, default=None)
     args = p.parse_args()
     ayar = ayar_yukle(args.ayarlar)
+    madde = {"27": "acele", "10": "md10"}.get(args.madde)
     if args.komut == "dagit":
         from enh.dagitim import dagit
-        dagit(args.gelen, args.hat, args.tablo, ayar, uygula=args.uygula)
+        dagit(args.gelen, args.hat, args.tablo, ayar, uygula=args.uygula, madde=madde)
     elif args.komut == "kontrol":
-        kontrol_calistir(args.hat, args.tablo, ayar, dogrulama=args.dogrulama)
+        ot = dt.datetime.strptime(args.odeme_tarihi, "%d.%m.%Y").date() if args.odeme_tarihi else None
+        kontrol_calistir(args.hat, args.tablo, ayar, dogrulama=args.dogrulama, madde=madde, odeme_tarihi=ot)
     else:
-        rapor = args.kontrol or son_kontrol_raporu(args.hat, ayar)
-        isle_calistir(args.hat, args.tablo, rapor, ayar)
+        rapor = args.kontrol or son_kontrol_raporu(args.hat, ayar, madde)
+        isle_calistir(args.hat, args.tablo, rapor, ayar, madde_filtre=madde)
 
 if __name__ == "__main__":
     main()

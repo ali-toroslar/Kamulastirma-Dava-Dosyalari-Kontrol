@@ -159,7 +159,8 @@ def tablo_yaz(parseller):
             v.update({35: 0, 36: toplam})
             ws.cell(row=r, column=37, value=f"=AI{r}+AJ{r}")
         if p["md10"]:
-            v.update({39: f"{p['md10'][0]}. ASHM", 40: p["md10"][1]})
+            import datetime as _dt
+            v.update({39: f"{p['md10'][0]}. ASHM", 40: p["md10"][1], 41: _dt.datetime(2026, 4, 29)})
         ws.cell(row=r, column=1, value=f'=CONCATENATE(B{r},"-",C{r})')
         for c, x in v.items():
             ws.cell(row=r, column=c, value=x)
@@ -178,6 +179,7 @@ def uret():
     dava_yaz(p4, "acele", dekont=True)                           # tamamlanmış
     dava_yaz(p4, "md10", mahsup=95000.00)                        # yanlış mahsup
     dava_yaz(p5, "acele", taranmis=True, irt_fen=p5["irt"] + 0.30)  # küçük fark
+    karar_yaz(p3)                                                # ID 3 md.10 gerekçeli karar
     (HAT / "5" / "8.Madde").mkdir(parents=True, exist_ok=True)
     pdf_yaz(HAT / "5" / "8.Madde" / "Uzlaşma Tutanağı.pdf", ["# UZLAŞMA TUTANAĞI"])
 
@@ -218,6 +220,29 @@ def gelen_uret():
         HAT = asil
         shutil.rmtree(gecici, ignore_errors=True)
     return gelen
+
+
+def karar_yaz(p, kl=None, vekalet=30000.00, gider=1250.00):
+    """10. madde gerekçeli kararı (hüküm fıkralarıyla)."""
+    no, esas = p["md10"]
+    mb, ib, toplam = bedeller(p)
+    mahsup = ACELE_ODENEN[p["id"]]
+    kl = kl or HAT / str(p["id"]) / "10.Madde"
+    pdf_yaz(kl / "2 Gerekçeli Karar.pdf", [
+        f"# T.C. EREĞLİ {no}. ASLİYE HUKUK MAHKEMESİ", f"ESAS NO: {esas}   KARAR NO: 2026/388",
+        "DAVA TARİHİ: 29/04/2026   KARAR TARİHİ: 15/10/2026", "# GEREKÇELİ KARAR",
+        "Gereği düşünüldü: HÜKÜM: Yukarıda açıklanan nedenlerle;",
+        f"1- Davanın KABULÜ ile {p['ada']} ada {p['parsel']} parsel sayılı taşınmazın bedelinin",
+        f"{tr(toplam)} TL olarak tespitine, acele kamulaştırma dosyasında depo edilen {tr(mahsup)} TL",
+        f"mahsubu ile bakiye {tr(toplam - mahsup)} TL nin dava tarihinden 4 ay sonra işleyecek",
+        "kanuni faizi ile birlikte davalıya ödenmesine,",
+        "2- Taşınmazın davacı idare adına tapuya tesciline,",
+        f"3- AAÜT gereğince hesaplanan {tr(vekalet)} TL vekalet ücretinin davacıdan alınarak davalıya verilmesine,",
+        f"4- Davalı tarafından yapılan {tr(gider)} TL yargılama giderinin davacıdan alınarak davalıya verilmesine,",
+        "5- Harç alınmasına yer olmadığına,",
+        "6- Ek bilirkişi ücreti olarak 5.000,00 TL veya taraflarca kararlaştırılan 4.000,00 TL nin",
+        "davacı tarafından mahkeme veznesine yatırılmasına,",
+        "Dair, oybirliği ile karar verildi."])
 
 
 def id7_ekle(klasor=True):

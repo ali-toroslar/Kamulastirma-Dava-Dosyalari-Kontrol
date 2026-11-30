@@ -11,7 +11,7 @@ from pathlib import Path
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Font
 
-BASLIKLAR = ["ID NO", "Madde", "Rapor Özeti", "İşlem Tarihi", "Durum", "Esas No",
+BASLIKLAR = ["ID NO", "Madde", "Aşama", "Rapor Özeti", "İşlem Tarihi", "Durum", "Esas No",
              "Toplam Bedel", "Ödenecek Tutar", "Ödeme Emri Dosyası", "Klasör"]
 
 
@@ -26,12 +26,13 @@ class IslemKaydi:
                 if any(r):
                     self.satirlar.append(dict(zip(bas, r)))
 
-    def bul(self, id_no: str, madde: str) -> list[dict]:
-        return [s for s in self.satirlar if str(s.get("ID NO")) == str(id_no) and s.get("Madde") == madde]
+    def bul(self, id_no: str, madde: str, asama: str = "rapor") -> list[dict]:
+        return [s for s in self.satirlar if str(s.get("ID NO")) == str(id_no) and s.get("Madde") == madde
+                and (s.get("Aşama") or "rapor") == asama]
 
-    def durum(self, id_no: str, madde: str, ozet: str) -> tuple[str, dict | None]:
-        """'yeni' | 'islendi' (aynı rapor) | 'rapor_degisti' (önce işlenmiş, rapor değişmiş)"""
-        onceki = self.bul(id_no, madde)
+    def durum(self, id_no: str, madde: str, ozet: str, asama: str = "rapor") -> tuple[str, dict | None]:
+        """'yeni' | 'islendi' (aynı belge) | 'rapor_degisti' (önce işlenmiş, belge değişmiş)"""
+        onceki = self.bul(id_no, madde, asama)
         if not onceki:
             return "yeni", None
         ayni = [s for s in onceki if s.get("Rapor Özeti") == ozet]
@@ -51,6 +52,6 @@ class IslemKaydi:
             c.font = Font(bold=True)
         for s in self.satirlar:
             ws.append([s.get(b) for b in BASLIKLAR])
-        for i, gen in enumerate([8, 8, 18, 17, 30, 12, 15, 15, 32, 50], 1):
+        for i, gen in enumerate([8, 8, 8, 18, 17, 30, 12, 15, 15, 32, 50], 1):
             ws.column_dimensions[ws.cell(row=1, column=i).column_letter].width = gen
         wb.save(self.yol)

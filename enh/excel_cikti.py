@@ -49,7 +49,8 @@ def _baslik_yaz(ws, sutunlar):
     ws.freeze_panes = "A2"
 
 
-def kontrol_raporu_yaz(sonuclar: list[DosyaSonucu], atlananlar: list[tuple], yol: Path) -> Path:
+def kontrol_raporu_yaz(sonuclar: list[DosyaSonucu], atlananlar: list[tuple], yol: Path,
+                       karar_sonuclari: list[dict] | None = None) -> Path:
     wb = Workbook()
     ws = wb.active
     ws.title = "Özet"
@@ -125,6 +126,41 @@ def kontrol_raporu_yaz(sonuclar: list[DosyaSonucu], atlananlar: list[tuple], yol
                     wo.cell(row=r, column=c_i, value=v).border = CERCEVE
                 r += 1
 
+    # 10. madde gerekçeli karar kalemleri (kalem başına onay)
+    if karar_sonuclari:
+        from .karar import TUR_ADI
+        wk2 = wb.create_sheet("Karar Kalemleri", 1)
+        kol = [("Onay (E/H)", 10, None), ("ID NO", 8, None), ("Mahkeme", 18, None), ("Esas No", 12, None),
+               ("Karar No", 11, None), ("Karar Tarihi", 11, None), ("Fıkra", 6, None), ("Kalem", 24, None),
+               ("Tutar", 15, TL), ("Ödeme mi", 9, None), ("Seçenekli", 9, None), ("Hesap / Açıklama", 60, None),
+               ("Hüküm Metni", 90, None), ("Uyarı", 50, None), ("Mahalle/Köy", 12, None), ("Ada", 6, None),
+               ("Parsel", 6, None), ("Tablo Satır No", 8, None), ("Karar Özeti", 18, None), ("Klasör", 40, None)]
+        _baslik_yaz(wk2, kol)
+        r = 2
+        for ks in karar_sonuclari:
+            kb = ks["kb"]
+            for k in kb.kalemler:
+                onay = "E" if k.odeme_mi and not k.secenekli and (k.tutar or 0) > 0 else ""
+                vals = [onay, ks["id"], ks["mahkeme"], ks["esas"], kb.karar_no,
+                        kb.karar_tarihi.strftime("%d.%m.%Y") if kb.karar_tarihi else None, k.fikra_no,
+                        TUR_ADI.get(k.tur, k.tur), k.tutar, "Evet" if k.odeme_mi else "Hayır",
+                        "SEÇİN" if k.secenekli else "", k.aciklama, k.fikra, "; ".join(ks["uyarilar"]),
+                        ks["mahalle"], ks["ada"], ks["parsel"], ks["satir_no"], ks["ozet"], ks["klasor"]]
+                for c_i, (v, (_, _, b)) in enumerate(zip(vals, kol), 1):
+                    c = wk2.cell(row=r, column=c_i, value=v)
+                    c.border = CERCEVE
+                    c.alignment = Alignment(wrap_text=c_i == 13, vertical="top")
+                    if b:
+                        c.number_format = b
+                renk = RENK[UYGUN] if onay else RENK[UYARI] if (k.secenekli or k.tur == "diger" or k.tutar is None and k.odeme_mi) else RENK[EKSIK]
+                wk2.cell(row=r, column=8).fill = renk
+                wk2.cell(row=r, column=1).fill = PatternFill("solid", fgColor="DDEBF7")
+                r += 1
+        dv2 = DataValidation(type="list", formula1='"E,H"', allow_blank=True)
+        wk2.add_data_validation(dv2)
+        dv2.add(f"A2:A{max(2, r - 1)}")
+        wk2.auto_filter.ref = wk2.dimensions
+
     # Atlanan dosyalar (daha önce işlenmiş, tabloda dolu, rapor yok...)
     wt = wb.create_sheet("Atlananlar")
     _baslik_yaz(wt, [("ID NO", 8, None), ("Madde", 10, None), ("Neden", 80, None), ("Klasör", 50, None)])
@@ -139,6 +175,8 @@ def kontrol_raporu_yaz(sonuclar: list[DosyaSonucu], atlananlar: list[tuple], yol
         "2. UYGUN satırlarda 'Onay' sütunu otomatik 'E' doldurulmuştur. Sarı satırları 'Kontroller' sayfasından inceleyip uygun bulursanız 'E' yazın.",
         "3. Okunan bir değeri düzeltmeniz gerekirse ilgili hücreyi değiştirebilirsiniz; ödeme emri 'Özet' sayfasındaki değerlerden üretilir.",
         "4. Dosyayı kaydedin ve programda '2. Onaylananları İşle' adımını çalıştırın: bedeller tabloya yazılır (yedek alınarak, dolu hücrelere dokunmadan), ödeme emri hazırlanır ve işlem kaydına eklenir.",
+        "10. madde: 'Karar Kalemleri' sayfasında gerekçeli kararın her hüküm fıkrası ayrı satırdır. Ödeme kalemleri 'E' ile gelir; 'SEÇİN' yazan seçenekli fıkralarda ödenecek seçeneği belirleyip tutarı düzeltin ve 'E' yazın. Tutarlar elle düzeltilebilir.",
+        "Kanuni faiz, ayarlar.yaml'daki oranlarla ve programda girilen ödeme tarihine kadar hesaplanır; ödemeden önce kontrol edin.",
         "Mod 'Doğrulama' olan satırlar daha önce tamamlanmış dosyalardır; yalnızca karşılaştırma içindir, tabloya yazılmaz.",
         "'Atlananlar' sayfası daha önce işlendiği için tekrar kontrol edilmeyen dosyaları gösterir.",
         "5. 'Okunan Değerler' sayfası, her değerin raporun hangi cümlesinden okunduğunu gösterir.",
@@ -158,16 +196,25 @@ def ozet_oku(yol: Path) -> list[dict]:
     return [dict(zip(basliklar, [c.value for c in row])) for row in ws.iter_rows(min_row=2) if any(c.value for c in row)]
 
 
+def kalem_oku(yol: Path) -> list[dict]:
+    wb = load_workbook(yol, data_only=True)
+    if "Karar Kalemleri" not in wb.sheetnames:
+        return []
+    ws = wb["Karar Kalemleri"]
+    basliklar = [c.value for c in ws[1]]
+    return [dict(zip(basliklar, [c.value for c in row])) for row in ws.iter_rows(min_row=2) if any(c.value for c in row)]
+
+
 def odeme_emri_yaz(satirlar: list[dict], yol: Path) -> Path:
     """Onaylanmış ve dekontu henüz olmayan satırlardan mahkeme/banka gruplu ödeme emri yazar."""
     wb = Workbook()
     ws = wb.active
     ws.title = "Ödeme Emri"
     kol = [("Sıra", 6, None), ("Mahkeme", 24, None), ("Esas No", 13, None), ("Banka", 26, None),
-           ("IBAN", 32, None), ("ID NO", 8, None), ("Madde", 10, None), ("Mahalle/Köy", 14, None), ("Ada", 7, None),
+           ("IBAN", 32, None), ("ID NO", 8, None), ("Madde", 10, None), ("Kalem", 22, None), ("Mahalle/Köy", 14, None), ("Ada", 7, None),
            ("Parsel", 7, None), ("Mülkiyet (Direk) Bedeli", 15, TL), ("İrtifak Bedeli", 15, TL),
            ("Muhdesat Bedeli", 14, TL), ("Toplam Bedel", 16, TL), ("Mahsup Edilen", 15, TL),
-           ("Ödenecek Tutar", 17, TL), ("Dekont No", 14, None), ("Ödeme Tarihi", 12, None)]
+           ("Ödenecek Tutar", 17, TL), ("Açıklama", 40, None), ("Dekont No", 14, None), ("Ödeme Tarihi", 12, None)]
     _baslik_yaz(ws, kol)
     gruplar = defaultdict(list)
     for s in satirlar:
@@ -179,9 +226,9 @@ def odeme_emri_yaz(satirlar: list[dict], yol: Path) -> Path:
             od = float(s.get("Ödenecek Tutar") or 0)
             if od <= 0:
                 continue
-            vals = [sira, mah, s.get("Esas No"), banka, iban, s.get("ID NO"), s.get("Madde"), s.get("Mahalle/Köy"),
+            vals = [sira, mah, s.get("Esas No"), banka, iban, s.get("ID NO"), s.get("Madde"), s.get("Kalem"), s.get("Mahalle/Köy"),
                     s.get("Ada"), s.get("Parsel"), s.get("Mülkiyet (Direk) Bedeli"), s.get("İrtifak Bedeli"),
-                    s.get("Muhdesat Bedeli"), s.get("Toplam Bedel"), s.get("Mahsup (Acele Toplamı)"), od, None, None]
+                    s.get("Muhdesat Bedeli"), s.get("Toplam Bedel"), s.get("Mahsup (Acele Toplamı)"), od, s.get("Açıklama"), None, None]
             for c_i, (v, (_, _, b)) in enumerate(zip(vals, kol), 1):
                 c = ws.cell(row=r, column=c_i, value=v)
                 c.border = CERCEVE
@@ -192,7 +239,7 @@ def odeme_emri_yaz(satirlar: list[dict], yol: Path) -> Path:
             r += 1
         if ara:
             ws.cell(row=r, column=2, value=f"{mah} / {banka or 'banka belirtilmemiş'} ARA TOPLAM").font = KALIN
-            c = ws.cell(row=r, column=16, value=ara)
+            c = ws.cell(row=r, column=17, value=ara)
             c.font, c.number_format = KALIN, TL
             for c_i in range(1, len(kol) + 1):
                 ws.cell(row=r, column=c_i).fill = PatternFill("solid", fgColor="DDEBF7")
@@ -200,7 +247,7 @@ def odeme_emri_yaz(satirlar: list[dict], yol: Path) -> Path:
             genel += ara
             r += 2
     ws.cell(row=r, column=2, value="GENEL TOPLAM").font = Font(bold=True, size=12)
-    c = ws.cell(row=r, column=16, value=genel)
+    c = ws.cell(row=r, column=17, value=genel)
     c.font, c.number_format = Font(bold=True, size=12), TL
 
     wo = wb.create_sheet("Mahkeme Özeti")

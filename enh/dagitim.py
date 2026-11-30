@@ -123,7 +123,8 @@ def eslestir(metin: str, tablo, ayar: dict) -> tuple[str, str, str, str]:
 
 
 def plan_olustur(gelen: Path, hat: Path, tablo, ayar: dict, bildir: Callable[[str], None] = print,
-                 okuma_klasoru: Path | None = None) -> list[PlanSatiri]:
+                 okuma_klasoru: Path | None = None, madde: str | None = None) -> list[PlanSatiri]:
+    """madde verilirse yalnızca o maddenin belgeleri taşınır; diğerleri gelen klasöründe bırakılır."""
     d = ayar["dagitim"]
     dosyalar = sorted(p for p in Path(gelen).iterdir()
                       if p.is_file() and p.suffix.lower() in BELGE_UZANTILARI)
@@ -142,7 +143,9 @@ def plan_olustur(gelen: Path, hat: Path, tablo, ayar: dict, bildir: Callable[[st
             (okuma_klasoru / f"gelen_{p.stem}.txt").write_text(b.metin, encoding="utf-8")
         ps.tur = belge_turu_icerik(b.metin, ayar)
         ps.id_no, ps.madde, ps.esas, ps.neden = eslestir(b.metin, tablo, ayar)
-        if not ps.tur:
+        if madde and ps.madde and ps.madde != madde:
+            ps.durum, ps.neden = "Diğer madde", f"{'27' if ps.madde == 'acele' else '10'}. madde belgesi, diğer akış dağıtacak"
+        elif not ps.tur:
             ps.durum, ps.neden = "Eşleşmedi", (ps.neden + "; " if ps.neden else "") + "belge türü anlaşılamadı"
         elif not ps.id_no:
             ps.durum = "Eşleşmedi"
@@ -180,7 +183,7 @@ def plan_yaz(plan: list[PlanSatiri], yol: Path, uygulandi: bool = False) -> Path
     ws.append(bas)
     for c in ws[1]:
         c.font = Font(bold=True)
-    renk = {"Taşınacak": "E2EFDA", "Taşındı": "E2EFDA", "Mükerrer": "D9D9D9", "Eşleşmedi": "FFF2CC", "Okunamadı": "F8CBAD"}
+    renk = {"Diğer madde": "DDEBF7", "Taşınacak": "E2EFDA", "Taşındı": "E2EFDA", "Mükerrer": "D9D9D9", "Eşleşmedi": "FFF2CC", "Okunamadı": "F8CBAD"}
     for p in plan:
         ws.append([p.durum, p.kaynak.name, TUR_ADI.get(p.tur, ""), p.id_no, {"acele": "27", "md10": "10"}.get(p.madde, ""),
                    p.esas, str(p.hedef) if p.hedef else "", p.neden])
@@ -197,6 +200,8 @@ def plan_uygula(plan: list[PlanSatiri], gelen: Path, bildir: Callable[[str], Non
     for p in plan:
         if not p.kaynak.exists():
             continue
+        if p.durum == "Diğer madde":
+            continue  # gelen klasöründe kalır
         if p.durum == "Taşınacak":
             p.hedef.parent.mkdir(parents=True, exist_ok=True)
             if p.hedef.exists():  # plan ile uygulama arasında oluşmuşsa üzerine yazma
@@ -217,14 +222,15 @@ def plan_uygula(plan: list[PlanSatiri], gelen: Path, bildir: Callable[[str], Non
 
 
 def dagit(gelen: Path, hat: Path, tablo_yolu: Path, ayar: dict, bildir: Callable[[str], None] = print,
-          uygula: bool = False, onay: Callable[[list[PlanSatiri]], bool] | None = None) -> Path:
+          uygula: bool = False, onay: Callable[[list[PlanSatiri]], bool] | None = None,
+          madde: str | None = None) -> Path:
     """Plan hazırlar; uygula=True ise (veya onay fonksiyonu True dönerse) taşır. Plan/kayıt Excel'i döner."""
     from .islem import calisma_klasoru
     from .tablo import tablo_oku
 
     ck = calisma_klasoru(hat, ayar)
     tablo = tablo_oku(tablo_yolu, ayar)
-    plan = plan_olustur(gelen, hat, tablo, ayar, bildir, ck / "Okuma_Kayitlari")
+    plan = plan_olustur(gelen, hat, tablo, ayar, bildir, ck / "Okuma_Kayitlari", madde)
     damga = dt.datetime.now().strftime("%Y%m%d_%H%M%S")
     if not plan:
         bildir("Gelen klasöründe PDF/görüntü yok.")

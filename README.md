@@ -1,9 +1,28 @@
-# ENH Bilirkişi Raporu Kontrol Programı (prototip v0.4)
+# ENH Bilirkişi Raporu Kontrol Programı (prototip v0.5)
 
 Acele kamulaştırma (2942 s.K. md. 27) ve bedel tespit/tescil (md. 10) davalarında gelen taranmış
 **Fen** ve **Bedel Tespit** bilirkişi raporlarını okur, ana parsel listenizle karşılaştırır, bedel
 hesaplarını yeniden yapar ve onayladığınız dosyalar için **mahkeme / banka / esas no bazında ödeme emri**
 Excel'i hazırlar. Tamamen bilgisayarınızda çalışır, hiçbir veri internete gönderilmez.
+
+## İki ayrı akış
+
+Program açılınca iki seçenek sunar. 27. madde ödemesini yapan ile 10. madde ödemesini yapan farklı
+birimler olabileceği için her akış yalnızca kendi dosyalarını görür ve kendi ödeme emrini üretir
+(`Odeme_Emri_27_...`, `Odeme_Emri_10_...`). Her akışta üç düğme vardır: **1. Gelen Evrakı Dağıt**,
+**2. Kontrol Et**, **3. Onaylananları İşle + Ödeme Emri**.
+
+- **27. Madde Kontrol** (acele kamulaştırma): bilirkişi raporu tablo ile karşılaştırılır, bedel yeniden
+  hesaplanır, muhtıradaki tutarla kıyaslanır.
+- **10. Madde Kontrol** (bedel tespit ve tescil): iki aşamalıdır.
+  1. *Bilirkişi aşaması*: rapor kontrol edilir, acele toplamı mahsup edilerek fark bedel bulunur.
+  2. *Karar aşaması*: gerekçeli kararın **HÜKÜM** kısmı okunur; her fıkra "Karar Kalemleri" sayfasında
+     ayrı satırdır: fark bedel, **kanuni faiz** (dava tarihi + 4 ay'dan ödeme tarihine kadar, oranlar
+     `ayarlar.yaml > faiz` bölümünde), **karşı vekâlet ücreti**, yargılama gideri, harç, tescil (bilgi) ve
+     sınıflanamayan fıkralar. Birden fazla tutar ve "veya / ya da" içeren fıkralar **SEÇİN** diye işaretlenir;
+     ödenecek seçeneği kullanıcı belirler. Her satırda hüküm fıkrasının kendi metni de yer alır.
+  Fark bedel bilirkişi aşamasında ödenecekse karar aşamasında ayrıca onaylanmaz; ikisi aynı anda
+  onaylansa da program yalnız birini ödeme emrine alır.
 
 ## Kurulum ve klasör düzeni
 
