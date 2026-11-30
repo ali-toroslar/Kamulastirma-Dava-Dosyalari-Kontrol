@@ -7,7 +7,9 @@ ornek/Hat_Ornek/
     3/27.Madde/... + 4 Dekont.pdf      (tamamlanmış, tabloda dolu)  3/10.Madde/... (yeni, taranmış)
     4/27.Madde/... (tamamlanmış)       4/10.Madde/... (bilerek hatalı mahsup)
     5/27.Madde/...                     (küçük alan farkı, taranmış)  5/8.Madde/ (kapsam dışı)
-Kullanım: python ornek_veri_uret.py [--id7]   (--id7: sonradan gelen yeni bir dosya ekler)
+Kullanım: python ornek_veri_uret.py [--id7 | --gelen]
+  --id7:   sonradan gelen yeni bir dosyayı doğrudan ID klasörüne ekler
+  --gelen: ornek/Gelen_Evrak klasörüne standart dışı adlarla karışık belgeler koyar (0. adım denemesi)
 """
 import io
 import os
@@ -134,7 +136,8 @@ def dava_yaz(p, madde, taranmis=False, irt_fen=None, mahsup=None, dekont=False):
                                       f"TR12 0001 5001 5800 7300 0000 {p['id']:02d} IBAN numaralı hesaba",
                                       "bloke edilmek üzere yatırılması gerekmektedir."])
     if dekont:
-        pdf_yaz(kl / "4 Dekont.pdf", ["# DEKONT", f"Tutar: {tr(odenecek)} TL"])
+        pdf_yaz(kl / "4 Dekont.pdf", ["# VAKIFBANK DEKONT", "İşlem: Havale/EFT", f"İşlem tutarı: {tr(odenecek)} TL",
+                                      f"Açıklama: {buyuk(mah)} {esas} sayılı dosya kamulaştırma bedeli"])
 
 
 def tablo_yaz(parseller):
@@ -179,7 +182,45 @@ def uret():
     pdf_yaz(HAT / "5" / "8.Madde" / "Uzlaşma Tutanağı.pdf", ["# UZLAŞMA TUTANAĞI"])
 
 
-def id7_ekle():
+def gelen_uret():
+    """Toplu gelen evrak klasörü: standart dışı adlarla karışık belgeler (0. adım denemesi için)."""
+    global HAT
+    import shutil
+    asil = HAT
+    gelen = asil.parent / "Gelen_Evrak"
+    gecici = asil.parent / "_gecici"
+    gelen.mkdir(parents=True, exist_ok=True)
+    from openpyxl import load_workbook
+    wb = load_workbook(asil / "Kamulastirma_Tablosu.xlsx")
+    if 7 not in [c.value for c in wb.active["B"]]:
+        wb.close()
+        id7_ekle(klasor=False)
+    HAT = gecici
+    try:
+        dava_yaz(ID7, "acele", taranmis=True)                       # yeni dava: rapor + muhtıra
+        p4 = PARSELLER[3]
+        dava_yaz(p4, "md10")                                        # ID 4 md.10 ek rapor (doğru mahsup)
+        dava_yaz(PARSELLER[2], "md10", dekont=True)                 # ID 3 md.10 dekontu
+        pdf_yaz(gecici / "karar.pdf", ["# T.C. EREĞLİ 10. ASLİYE HUKUK MAHKEMESİ", "D. İş No: 2026/301",
+                                        "# GEREKÇELİ KARAR", "Hüküm: Davanın kabulüne, acele el koyma kararı verilmiştir."])
+        pdf_yaz(gecici / "bilinmeyen.pdf", ["# T.C. KONYA 3. ASLİYE HUKUK MAHKEMESİ", "Dosya No: 2026/999 Esas",
+                                             "# BİLİRKİŞİ RAPORU", "Başka bir hatta ait dosya."])
+        tasi = {gecici / "7" / "27.Madde" / "1 Bilirkişi Raporu.pdf": "SCAN_0001.pdf",
+                gecici / "7" / "27.Madde" / "1.1 Muhtıra.pdf": "SCAN_0002.pdf",
+                gecici / "4" / "10.Madde" / "1 Bilirkişi Raporu.pdf": "ek_rapor_mahkemeden.pdf",
+                gecici / "3" / "10.Madde" / "4 Dekont.pdf": "IMG_2231.pdf",
+                gecici / "karar.pdf": "UYAP_indirilen_karar.pdf",
+                gecici / "bilinmeyen.pdf": "evrak_15.pdf"}
+        for k, ad in tasi.items():
+            shutil.move(str(k), str(gelen / ad))
+        shutil.copy2(asil / "1" / "27.Madde" / "1 Bilirkişi Raporu.pdf", gelen / "rapor_kopya.pdf")  # mükerrer
+    finally:
+        HAT = asil
+        shutil.rmtree(gecici, ignore_errors=True)
+    return gelen
+
+
+def id7_ekle(klasor=True):
     """Sonradan gelen yeni rapor: tabloya satır eklenir, klasör oluşturulur."""
     from openpyxl import load_workbook
     wb = load_workbook(HAT / "Kamulastirma_Tablosu.xlsx")
@@ -189,11 +230,14 @@ def id7_ekle():
                  15: "TARLA", 16: ID7["tapu"], 17: ID7["mulk"], 18: ID7["irt"], 30: "10.ASHM", 31: "2026/310 D.İŞ"}.items():
         ws.cell(row=r, column=c, value=x)
     wb.save(HAT / "Kamulastirma_Tablosu.xlsx")
-    dava_yaz(ID7, "acele")
+    if klasor:
+        dava_yaz(ID7, "acele")
 
 
 if __name__ == "__main__":
-    if "--id7" in sys.argv:
+    if "--gelen" in sys.argv:
+        print("Gelen evrak klasörü hazır:", gelen_uret())
+    elif "--id7" in sys.argv:
         id7_ekle()
         print("ID 7 eklendi:", HAT / "7")
     else:

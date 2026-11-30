@@ -11,15 +11,19 @@ jobs:
       - run: python -m pip install -r requirements.txt reportlab pytest
       - run: python -m pytest -q tests/test_temel.py
       - run: python ornek_veri_uret.py
+      - run: python ornek_veri_uret.py --gelen
       - run: powershell -ExecutionPolicy Bypass -File derleme\exe_olustur.ps1
       - name: Duman testi (exe ile kontrol, onay, isleme, mukerrer engelleme)
         shell: pwsh
         run: |
           Expand-Archive ENH_Kontrol_Windows.zip test -Force
           $hat = "test\ornek\Hat_Ornek"; $tablo = "$hat\Kamulastirma_Tablosu.xlsx"
+          Start-Process test\ENH_Kontrol.exe -ArgumentList "dagit","--gelen","test\ornek\Gelen_Evrak","--hat",$hat,"--tablo",$tablo,"--uygula" -Wait
+          if (-not (Test-Path "$hat\7\27.Madde\1 Bilirkişi Raporu.pdf")) { throw "Dagitim calismadi" }
+          if (-not (Test-Path "test\ornek\Gelen_Evrak\_Eslesmeyen\evrak_15.pdf")) { throw "Eslesmeyen ayrilmadi" }
           Start-Process test\ENH_Kontrol.exe -ArgumentList "kontrol","--hat",$hat,"--tablo",$tablo -Wait
           $rapor = (Get-ChildItem "$hat\_ENH_Kontrol\Kontrol_Raporlari\*.xlsx")[0].FullName
-          python -c "import openpyxl,collections,sys;ws=openpyxl.load_workbook(sys.argv[1])['Özet'];c=collections.Counter(r[1] for r in ws.iter_rows(min_row=2,values_only=True));print(dict(c));assert c=={'UYGUN':1,'UYARI':2,'UYGUN DEĞİL':2},c" $rapor
+          python -c "import openpyxl,collections,sys;ws=openpyxl.load_workbook(sys.argv[1])['Özet'];c=collections.Counter(r[1] for r in ws.iter_rows(min_row=2,values_only=True));print(dict(c));assert c=={'UYGUN':1,'UYARI':3,'UYGUN DEĞİL':2},c" $rapor
           Start-Process test\ENH_Kontrol.exe -ArgumentList "isle","--hat",$hat,"--tablo",$tablo -Wait
           Start-Process test\ENH_Kontrol.exe -ArgumentList "isle","--hat",$hat,"--tablo",$tablo -Wait
           python -c "import openpyxl,sys;n=openpyxl.load_workbook(sys.argv[1]).active.max_row-1;print('kayit',n);assert n==1,n" "$hat\_ENH_Kontrol\Islem_Kaydi.xlsx"

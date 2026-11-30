@@ -46,3 +46,27 @@ def test_akis(tmp_path):
     subprocess.run([sys.executable, str(KOK / "ornek_veri_uret.py"), "--id7"], check=True, env=env)
     rapor3 = kontrol_calistir(hat, tablo, ayar, log.append)
     assert {r["ID NO"] for r in _ozet(rapor3)} == {"2", "3", "4", "5", "7"}  # onaylanmayanlar + yeni gelen
+
+
+def test_dagitim(tmp_path):
+    from enh.dagitim import dagit
+    hat = tmp_path / "Hat"
+    env = dict(os.environ, ENH_ORNEK_HAT=str(hat))
+    subprocess.run([sys.executable, str(KOK / "ornek_veri_uret.py")], check=True, env=env)
+    subprocess.run([sys.executable, str(KOK / "ornek_veri_uret.py"), "--gelen"], check=True, env=env)
+    gelen = tmp_path / "Gelen_Evrak"
+    tablo = hat / "Kamulastirma_Tablosu.xlsx"
+    ayar = ayar_yukle()
+
+    dagit(gelen, hat, tablo, ayar, lambda m: None)                 # yalnız plan: hiçbir şey taşınmaz
+    assert len(list(gelen.glob("*.pdf"))) == 7
+
+    dagit(gelen, hat, tablo, ayar, lambda m: None, uygula=True)
+    assert (hat / "7" / "27.Madde" / "1 Bilirkişi Raporu.pdf").exists()
+    assert (hat / "7" / "27.Madde" / "1.1 Muhtıra.pdf").exists()
+    assert (hat / "1" / "27.Madde" / "2 Gerekçeli Karar.pdf").exists()
+    assert (hat / "3" / "10.Madde" / "4 Dekont.pdf").exists()
+    assert (hat / "4" / "10.Madde" / "1 Bilirkişi Raporu (2).pdf").exists()   # ek rapor, eskisi korunur
+    assert [p.name for p in (gelen / "_Mukerrer").iterdir()] == ["rapor_kopya.pdf"]
+    assert [p.name for p in (gelen / "_Eslesmeyen").iterdir()] == ["evrak_15.pdf"]
+    assert not list(gelen.glob("*.pdf"))

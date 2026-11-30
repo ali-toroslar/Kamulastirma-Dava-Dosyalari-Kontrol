@@ -56,6 +56,11 @@ def belge_turu(ad: str, ayar: dict) -> str | None:
     return None
 
 
+def _ek_no(p: Path) -> int:
+    m = re.search(r"\((\d+)\)\s*$", p.stem)
+    return int(m.group(1)) if m else 1
+
+
 def hat_tara(hat: Path, ayar: dict) -> tuple[list[DavaKlasoru], list[str]]:
     """Dönen: dava klasörleri ve kullanıcıya gösterilecek notlar."""
     calisma = ayar["klasor"].get("calisma_klasoru", "_ENH_Kontrol")
@@ -72,6 +77,8 @@ def hat_tara(hat: Path, ayar: dict) -> tuple[list[DavaKlasoru], list[str]]:
                     tur = belge_turu(f.name, ayar)
                     if tur:
                         d.belgeler.setdefault(tur, []).append(f)
+            # Ek rapor ("1 Bilirkişi Raporu (2).pdf") önce okunur ki güncel değerler esas alınsın
+            d.belgeler.get("rapor", []).sort(key=_ek_no, reverse=True)
             if not d.belgeler.get("rapor"):
                 notlar.append(f"ID {id_no} / {madde_kl.name}: bilirkişi raporu yok, atlandı")
                 continue

@@ -104,3 +104,24 @@ yazi_desenleri:
     - "{SAYI}\\s*(?:TL|Türk\\s+Lirası)[^.]{0,150}(?:yatırıl|depo\\s+edil|ödenme)"
     - "(?:yatırılması|depo\\s+edilmesi)\\s+gereken[^0-9]{0,60}{SAYI}"
 
+
+# Toplu gelen evrakı hat klasörüne dağıtma (0. adım)
+dagitim:
+  # Belge türü içerikten anlaşılır. Önce belgenin başlık kısmına (ilk karakterler), sonra tamamına bakılır.
+  baslik_uzunlugu: 600
+  belge_icerik:
+    dekont: ["dekont", "valör", "işlem tutarı", "havale/eft", "hesaba yatırılan"]
+    muhtira: ["muhtıra"]
+    karar: ["gerekçeli karar", "hüküm:", "hüküm ;", "karar:"]
+    rapor: ["bilirkişi raporu", "bilirkişi kurulu", "fen bilirkişi", "bedel tespit raporu", "kıymet takdir"]
+    odeme_yazisi: ["ödeme yazısı", "depo edilmesi", "yatırılması", "bloke"]
+  # Klasöre konurken kullanılacak standart dosya adları
+  dosya_adlari:
+    rapor: "1 Bilirkişi Raporu"
+    muhtira: "1.1 Muhtıra"
+    karar: "2 Gerekçeli Karar"
+    odeme_yazisi: "3 Ödeme Yazısı"
+    dekont: "4 Dekont"
+  madde_klasor_adi:
+    acele: "27.Madde"
+    md10: "10.Madde"

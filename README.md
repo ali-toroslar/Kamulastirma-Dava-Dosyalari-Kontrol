@@ -1,4 +1,4 @@
-# ENH Bilirkişi Raporu Kontrol Programı (prototip v0.3)
+# ENH Bilirkişi Raporu Kontrol Programı (prototip v0.4)
 
 Acele kamulaştırma (2942 s.K. md. 27) ve bedel tespit/tescil (md. 10) davalarında gelen taranmış
 **Fen** ve **Bedel Tespit** bilirkişi raporlarını okur, ana parsel listenizle karşılaştırır, bedel
@@ -24,6 +24,20 @@ Programı açıp **hat klasörünü** ve o hattın **kamulaştırma tablosunu** 
 
 Belge türü dosya adından anlaşılır: adında "Bilirkişi" geçen rapordur, "Muhtıra" veya "Ödeme Yazısı" geçen
 mahkemenin ödeme yazısıdır (banka, IBAN ve istenen tutar buradan okunur), "Dekont" ödemenin yapıldığını gösterir.
+
+## 0. adım: Toplu gelen evrakı dağıtma
+
+Mahkemeden toplu gelen raporlar ve evraklar adları ne olursa olsun tek bir "gelen" klasörüne konur.
+**Gelen Evrakı Dağıt** her belgeyi okur:
+- Türünü içerikten bulur: Bilirkişi Raporu, Muhtıra, Gerekçeli Karar, Ödeme Yazısı, Dekont.
+- Belgedeki esas / D.İş numarasını (ve mahkemeyi) tablodaki acele ve md.10 dava bilgileriyle eşleştirip
+  ID'yi ve 27/10. maddeyi bulur. Esas numarası yoksa ada/parsel ile dener.
+- Önce bir plan gösterir; onaylarsanız belgeyi `<Hat>\<ID>\27.Madde` (veya 10.Madde) klasörüne standart adla
+  taşır: `1 Bilirkişi Raporu.pdf`, `1.1 Muhtıra.pdf`, `2 Gerekçeli Karar.pdf`, `3 Ödeme Yazısı.pdf`, `4 Dekont.pdf`.
+  Klasör yoksa oluşturur.
+- Klasörde aynı türden belge varsa üzerine yazmaz, `(2)` ekiyle koyar (ör. ek rapor); kontrol adımı ek raporu
+  önce okur. Birebir aynı dosya zaten klasördeyse `_Mukerrer`, eşleşemeyen belge `_Eslesmeyen` alt klasörüne alınır.
+- Her dağıtım `_ENH_Kontrol\Dagitim` altında Excel olarak kaydedilir (hangi dosya nereye gitti).
 
 ## Nasıl çalışır (iki adım)
 
