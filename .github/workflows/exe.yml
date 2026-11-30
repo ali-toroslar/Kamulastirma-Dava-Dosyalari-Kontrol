@@ -9,7 +9,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.11" }
       - run: python -m pip install -r requirements.txt reportlab pytest
-      - run: python -m pytest -q tests/test_temel.py
+      - run: python -m pytest -q tests/test_temel.py tests/test_anonim_guvenlik.py
       - run: python ornek_veri_uret.py
       - run: python ornek_veri_uret.py --gelen
       - run: powershell -ExecutionPolicy Bypass -File derleme\exe_olustur.ps1
@@ -30,5 +30,14 @@ jobs:
           Start-Process test\ENH_Kontrol.exe -ArgumentList "kontrol","--madde","10","--hat",$hat,"--tablo",$tablo,"--odeme-tarihi","01.12.2026" -Wait
           $r10 = (Get-ChildItem "$hat\_ENH_Kontrol\Kontrol_Raporlari\Kontrol_Raporu_10_*.xlsx")[0].FullName
           python -c "import openpyxl,sys;ws=openpyxl.load_workbook(sys.argv[1])['Karar Kalemleri'];k={r[7]:r[8] for r in ws.iter_rows(min_row=2,values_only=True)};print(k);assert abs(k['Kanuni faiz']-2160.82)<0.01 and k['Karşı vekâlet ücreti']==30000,k" $r10
+      - name: Duman testi (exe ile anonimlestirme, ag kilidi)
+        shell: pwsh
+        run: |
+          $id3 = "test\ornek\Hat_Ornek\3"
+          Start-Process test\ENH_Kontrol.exe -ArgumentList "anonim","--klasor",$id3 -Wait
+          if (-not (Test-Path "$id3`_ANONIM\_Anonimlestirme_Ozeti.xlsx")) { throw "Anonim ozet yok" }
+          $n1 = (Get-ChildItem $id3 -Recurse -Filter *.pdf).Count; $n2 = (Get-ChildItem "$id3`_ANONIM" -Recurse -Filter *.pdf).Count
+          Write-Host "kaynak pdf $n1, anonim pdf $n2"; if ($n1 -ne $n2 -or $n1 -eq 0) { throw "Anonim kopya sayisi tutmuyor" }
+          python -c "import openpyxl,sys;ws=openpyxl.load_workbook(sys.argv[1]).active;y=[r[2] for r in ws.iter_rows(min_row=2,values_only=True) if r[0]];print(y);assert 'HATA' not in y and 'ocr' in ' '.join(map(str,y)),y" "$id3`_ANONIM\_Anonimlestirme_Ozeti.xlsx"
       - uses: actions/upload-artifact@v4
         with: { name: ENH_Kontrol_Windows, path: ENH_Kontrol_Windows.zip }

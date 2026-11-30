@@ -60,6 +60,70 @@ def calistir():
         for madde, (ad, acik) in AKIS.items():
             ttk.Button(f, text=ad, style="Buyuk.TButton", command=lambda m=madde: akis(m)).pack(fill="x", padx=120, pady=6)
             ttk.Label(f, text=acik, foreground="#555").pack(pady=(0, 14))
+        ttk.Separator(f).pack(fill="x", padx=120, pady=(6, 10))
+        ttk.Button(f, text="Kişisel Verileri Anonimleştir", command=anonim_ekrani).pack(padx=120, pady=4)
+        ttk.Label(f, text="Belgeleri birisiyle paylaşmadan önce: ad, TC no, IBAN, adres, telefon karartılmış kopya üretir",
+                  foreground="#555").pack()
+        ttk.Label(f, text="Bu program internete bağlanmaz; tüm işlemler bu bilgisayarda yapılır.",
+                  foreground="#2e7d32").pack(side="bottom", pady=6)
+
+    def anonim_ekrani():
+        from .anonim import anonimlestir, hedef_klasor
+
+        f = temizle()
+        kuyruk: queue.Queue = queue.Queue()
+        kaynak = tk.StringVar()
+        ust = ttk.Frame(f)
+        ust.pack(fill="x")
+        ttk.Button(ust, text="← Geri", command=acilis).pack(side="left")
+        ttk.Label(ust, text="Kişisel Verileri Anonimleştir", font=("Segoe UI", 15, "bold")).pack(side="left", padx=12)
+        ttk.Label(f, justify="left", wraplength=840, text=(
+            "Seçtiğiniz klasördeki PDF, taranmış görüntü ve Excel dosyalarının kişisel veriler karartılmış kopyası, "
+            "klasörün yanına '<klasör adı>_ANONIM' adıyla kaydedilir. Orijinal dosyalara dokunulmaz.\n"
+            "Karartılanlar: ad-soyad, TC kimlik no, IBAN, telefon, e-posta, adres, doğum bilgisi, baba/ana adı, "
+            "UYAP doğrulama kodu, QR kod/imza resimleri. Kalanlar: esas no, ada/parsel, alanlar, tutarlar, tarihler.\n"
+            "ÖNEMLİ: Ad tanıma %100 değildir. Paylaşmadan önce kopyaların her sayfasını açıp gözle kontrol edin.")
+        ).pack(fill="x", pady=8)
+        r = ttk.Frame(f)
+        r.pack(fill="x", pady=3)
+        ttk.Label(r, text="Klasör", width=12).pack(side="left")
+        ttk.Entry(r, textvariable=kaynak).pack(side="left", fill="x", expand=True, padx=4)
+        ttk.Button(r, text="Seç…", command=lambda: kaynak.set(
+            filedialog.askdirectory(title="Anonimleştirilecek klasör") or kaynak.get())).pack(side="left")
+        log = tk.Text(f, height=16, wrap="word")
+        log.pack(fill="both", expand=True, pady=8)
+        dugme = ttk.Button(f, text="Anonim Kopya Oluştur")
+        dugme.pack(anchor="w")
+
+        def baslat():
+            if not kaynak.get():
+                messagebox.showwarning("Eksik", "Klasör seçin.")
+                return
+            dugme.state(["disabled"])
+
+            def calis():
+                out = None
+                try:
+                    out = anonimlestir(Path(kaynak.get()), ayar, KOK, kuyruk.put)
+                except Exception as e:
+                    kuyruk.put(f"HATA: {e}")
+                kuyruk.put(("bitti", out))
+            threading.Thread(target=calis, daemon=True).start()
+
+        def dongu():
+            if not log.winfo_exists():
+                return
+            while not kuyruk.empty():
+                m = kuyruk.get()
+                if isinstance(m, tuple):
+                    dugme.state(["!disabled"])
+                    _ac(m[1])
+                else:
+                    log.insert("end", str(m) + "\n")
+                    log.see("end")
+            kok.after(150, dongu)
+        dugme.configure(command=baslat)
+        dongu()
 
     def akis(madde: str):
         f = temizle()

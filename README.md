@@ -1,9 +1,17 @@
-# ENH Bilirkişi Raporu Kontrol Programı (prototip v0.5)
+# ENH Bilirkişi Raporu Kontrol Programı (prototip v0.6)
 
 Acele kamulaştırma (2942 s.K. md. 27) ve bedel tespit/tescil (md. 10) davalarında gelen taranmış
 **Fen** ve **Bedel Tespit** bilirkişi raporlarını okur, ana parsel listenizle karşılaştırır, bedel
 hesaplarını yeniden yapar ve onayladığınız dosyalar için **mahkeme / banka / esas no bazında ödeme emri**
 Excel'i hazırlar. Tamamen bilgisayarınızda çalışır, hiçbir veri internete gönderilmez.
+
+
+## Veri güvenliği ve anonimleştirme (v0.6)
+- Program internete bağlanmaz; açılışta ağ erişimini kendi içinde kapatır. Ayrıntı: [GUVENLIK.md](GUVENLIK.md).
+- **Kişisel Verileri Anonimleştir** (açılış ekranı) / `ENH_Kontrol.exe anonim --klasor <klasör>`:
+  ad-soyad, TC no, IBAN, telefon, e-posta, adres vb. karartılmış kopyayı `<klasör>_ANONIM` klasörüne yazar.
+  Esas no, ada/parsel, alan ve tutarlar korunur; anonim kopyalar programda aynı kontrol sonucunu verir.
+  Paylaşmadan önce kopyaları gözle kontrol edin.
 
 ## İki ayrı akış
 
