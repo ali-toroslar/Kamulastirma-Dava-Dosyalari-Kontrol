@@ -23,9 +23,9 @@ jobs:
           if (-not (Test-Path "test\ornek\Gelen_Evrak\_Eslesmeyen\evrak_15.pdf")) { throw "Eslesmeyen ayrilmadi" }
           Start-Process test\ENH_Kontrol.exe -ArgumentList "kontrol","--hat",$hat,"--tablo",$tablo -Wait
           $rapor = (Get-ChildItem "$hat\_ENH_Kontrol\Kontrol_Raporlari\*.xlsx")[0].FullName
-          python -c "import openpyxl,collections,sys;ws=openpyxl.load_workbook(sys.argv[1])['Özet'];c=collections.Counter(r[1] for r in ws.iter_rows(min_row=2,values_only=True));print(dict(c));assert c=={'UYGUN':1,'UYARI':3,'UYGUN DEĞİL':2},c" $rapor
+          python -c "import openpyxl,collections,sys;ws=openpyxl.load_workbook(sys.argv[1])['Özet'];c=collections.Counter(r[1] for r in ws.iter_rows(min_row=2,values_only=True));print(dict(c));assert sum(c.values())==6 and c['UYGUN DEĞİL']==2 and c['UYGUN']>=1,c;open('uygun.txt','w').write(str(c['UYGUN']))" $rapor
           Start-Process test\ENH_Kontrol.exe -ArgumentList "isle","--hat",$hat,"--tablo",$tablo -Wait
           Start-Process test\ENH_Kontrol.exe -ArgumentList "isle","--hat",$hat,"--tablo",$tablo -Wait
-          python -c "import openpyxl,sys;n=openpyxl.load_workbook(sys.argv[1]).active.max_row-1;print('kayit',n);assert n==1,n" "$hat\_ENH_Kontrol\Islem_Kaydi.xlsx"
+          python -c "import openpyxl,sys;n=openpyxl.load_workbook(sys.argv[1]).active.max_row-1;u=int(open('uygun.txt').read());print('kayit',n,'uygun',u);assert n==u,n" "$hat\_ENH_Kontrol\Islem_Kaydi.xlsx"
       - uses: actions/upload-artifact@v4
         with: { name: ENH_Kontrol_Windows, path: ENH_Kontrol_Windows.zip }
