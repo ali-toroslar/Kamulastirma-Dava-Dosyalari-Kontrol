@@ -6,7 +6,7 @@ python -m venv .derleme-venv
 .\.derleme-venv\Scripts\python -m pip install -r requirements.txt pyinstaller
 .\.derleme-venv\Scripts\python -m PyInstaller --noconfirm --distpath dist --workpath build derleme\enh_kontrol.spec
 $hedef = "dist\ENH_Kontrol"
-Copy-Item ayarlar.yaml, README.md $hedef
+Copy-Item ayarlar.yaml, README.md, GUVENLIK.md $hedef
 Copy-Item ornek $hedef -Recurse -Force
 
 # Tesseract OCR (taşınabilir) + Türkçe dil paketi

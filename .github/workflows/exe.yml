@@ -38,6 +38,7 @@ jobs:
           if (-not (Test-Path "$id3`_ANONIM\_Anonimlestirme_Ozeti.xlsx")) { throw "Anonim ozet yok" }
           $n1 = (Get-ChildItem $id3 -Recurse -Filter *.pdf).Count; $n2 = (Get-ChildItem "$id3`_ANONIM" -Recurse -Filter *.pdf).Count
           Write-Host "kaynak pdf $n1, anonim pdf $n2"; if ($n1 -ne $n2 -or $n1 -eq 0) { throw "Anonim kopya sayisi tutmuyor" }
+          if (-not (Test-Path "test\GUVENLIK.md")) { throw "Guvenlik notu pakette yok" }
           python -c "import openpyxl,sys;ws=openpyxl.load_workbook(sys.argv[1]).active;y=[r[2] for r in ws.iter_rows(min_row=2,values_only=True) if r[0]];print(y);assert 'HATA' not in y and 'ocr' in ' '.join(map(str,y)),y" "$id3`_ANONIM\_Anonimlestirme_Ozeti.xlsx"
       - uses: actions/upload-artifact@v4
         with: { name: ENH_Kontrol_Windows, path: ENH_Kontrol_Windows.zip }
